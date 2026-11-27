@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/theme.dart';
@@ -24,6 +25,10 @@ class MainApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: MaterialTheme(textTheme).light(),
       darkTheme: MaterialTheme(textTheme).dark(),
+      // Material's own texts (date picker, text selection menu, tooltips) in Latin American Spanish.
+      locale: const Locale('es', '419'),
+      supportedLocales: const [Locale('es', '419'), Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // On Web the app can open at /verify-email?token=... or /reset-password?token=...;
       // any route lands on the app entry.
       onGenerateInitialRoutes: (initialRoute) => [
