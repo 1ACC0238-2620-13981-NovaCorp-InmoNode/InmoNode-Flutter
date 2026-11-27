@@ -31,10 +31,24 @@ Future<bool> savePdf(BuyerApi api, String path, String baseName) async {
   return location != null;
 }
 
+/// Hosts of a backend run on the developer's machine: its file repository answers plain http.
+const _localHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
+
+/// The link of a document of the Web Services, if it is safe to open: https, or http only on a local
+/// development host (the Docker Compose file repository; 10.0.2.2 is that machine seen from the Android
+/// emulator).
+Uri? documentUri(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null || uri.host.isEmpty) return null;
+  if (uri.scheme == 'https') return uri;
+  if (uri.scheme == 'http' && _localHosts.contains(uri.host)) return uri;
+  return null;
+}
+
 /// Opens a document link of the Web Services in the browser or the device's viewer.
 Future<bool> openDocument(String value) async {
-  final uri = Uri.tryParse(value);
-  if (uri == null || uri.scheme != 'https') {
+  final uri = documentUri(value);
+  if (uri == null) {
     throw const FormatException('Enlace de documento inválido.');
   }
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {

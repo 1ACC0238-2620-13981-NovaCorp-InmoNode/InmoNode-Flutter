@@ -1,7 +1,6 @@
 import 'package:file_selector/file_selector.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
-import 'package:inmonode/core/network/api_response.dart';
+import 'package:inmonode/core/network/storage_upload.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
 /// Adds a JPG or PNG photo to the gallery of the project. Answers false when no file was chosen.
@@ -41,21 +40,7 @@ Future<bool> uploadProjectImage(BuyerApi api, int projectId) async {
     'projects/$projectId/images/upload-url',
     metadata,
   ) as Map<String, dynamic>;
-  final client = http.Client();
-  try {
-    final response = await guardRequest(
-      client.put(
-        Uri.parse(signed['uploadUrl'] as String),
-        headers: Map<String, String>.from(signed['headers'] as Map),
-        body: bytes,
-      ),
-    );
-    if (!response.isSuccessful) {
-      throw const FormatException('No se pudo cargar la fotografía.');
-    }
-  } finally {
-    client.close();
-  }
+  await putToStorage(signed, bytes);
   await api.post('projects/$projectId/images', metadata);
   return true;
 }

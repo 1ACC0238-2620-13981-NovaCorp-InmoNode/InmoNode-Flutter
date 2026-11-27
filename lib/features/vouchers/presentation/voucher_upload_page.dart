@@ -1,8 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
-import 'package:inmonode/core/network/api_response.dart';
+import 'package:inmonode/core/network/storage_upload.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
@@ -61,24 +60,7 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
       'vouchers/upload-url',
       metadata,
     ) as Map<String, dynamic>;
-    // Use a plain client: storage URLs must never receive the user's bearer token.
-    final client = http.Client();
-    try {
-      final response = await guardRequest(
-        client.put(
-          Uri.parse(signed['uploadUrl'] as String),
-          headers: Map<String, String>.from(signed['headers'] as Map),
-          body: bytes,
-        ),
-      );
-      if (!response.isSuccessful) {
-        throw const FormatException(
-          'No se pudo cargar el archivo. Puedes reintentar.',
-        );
-      }
-    } finally {
-      client.close();
-    }
+    await putToStorage(signed, bytes);
     await widget.api.post('vouchers', {
       ...metadata,
       'amount': double.parse(amount.text),
