@@ -88,12 +88,13 @@ class QuotationResult extends StatelessWidget {
         MessageBanner.info(
           'Esta simulación es válida hasta el ${Formats.date(validUntil)} a las ${Formats.time(validUntil)}.',
         ),
+        // Before the schedule: on a phone, 60 installments would hide them.
+        const SizedBox(height: 16),
+        QuotationActions(quotation: quotation),
         const SizedBox(height: 24),
         Text('Cronograma de cuotas', style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
         InstallmentSchedule(installments: quotation.installments, currency: currency),
-        const SizedBox(height: 24),
-        QuotationActions(quotation: quotation),
       ],
     );
   }
