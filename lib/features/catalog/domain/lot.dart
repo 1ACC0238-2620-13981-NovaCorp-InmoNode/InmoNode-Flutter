@@ -33,6 +33,7 @@ class Lot {
   final double price;
   final String currency;
   final LotStatus status;
+  final List<List<double>> boundary;
 
   const Lot({
     required this.id,
@@ -43,6 +44,7 @@ class Lot {
     required this.price,
     required this.currency,
     required this.status,
+    this.boundary = const [],
   });
 
   bool get isAvailable => status == LotStatus.available;

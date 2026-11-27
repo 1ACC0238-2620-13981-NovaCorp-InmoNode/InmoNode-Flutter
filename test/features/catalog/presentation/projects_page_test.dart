@@ -115,9 +115,9 @@ void main() {
     expect(find.text('Condiciones de financiamiento'), findsOneWidget);
     expect(find.text('10 %'), findsOneWidget);
     expect(find.text('60 meses'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Etapa 1'), 200);
+    await tester.scrollUntilVisible(find.text('Etapa 1'), 200, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     expect(find.text('Etapa 2'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Lote A-02'), 200);
+    await tester.scrollUntilVisible(find.text('Lote A-02'), 200, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     expect(find.text('Lote A-01'), findsOneWidget);
     expect(find.text('1 de 2 disponibles'), findsOneWidget);
     expect(find.text('Reservado'), findsOneWidget);
@@ -140,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Only the available lot opens the simulator.
-    await tester.scrollUntilVisible(find.text('Lote A-02'), 200);
+    await tester.scrollUntilVisible(find.text('Lote A-02'), 200, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     await tester.tap(find.text('Lote A-02'));
     await tester.pumpAndSettle();
     expect(find.text('Simular financiamiento'), findsNothing);

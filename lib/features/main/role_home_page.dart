@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/presentation/buyer_assets_page.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
-import 'package:inmonode/core/widgets/section_placeholder.dart';
+import 'package:inmonode/features/verifications/presentation/verifications_page.dart';
 import 'package:inmonode/features/catalog/presentation/projects_page.dart';
 import 'package:inmonode/features/catalog/presentation/projects_view_model.dart';
 import 'package:inmonode/features/catalog_admin/presentation/admin_catalog_page.dart';
@@ -51,6 +53,12 @@ class RoleHomePage extends StatelessWidget {
             ),
           ),
           profile,
+          ShellSection(
+            label: 'Mis lotes',
+            icon: Icons.receipt_long_outlined,
+            selectedIcon: Icons.receipt_long,
+            builder: (_) => BuyerAssetsPage(api: getIt<BuyerApi>()),
+          ),
         ],
       ),
       UserRole.catalogAdmin => RoleShell(
@@ -72,11 +80,7 @@ class RoleHomePage extends StatelessWidget {
             label: 'Verificaciones',
             icon: Icons.fact_check_outlined,
             selectedIcon: Icons.fact_check,
-            builder: (_) => const SectionPlaceholder(
-              title: 'Verificaciones',
-              icon: Icons.fact_check,
-              message: 'La verificación de comprobantes llegará en el Release 2 (US-54).',
-            ),
+            builder: (_) => VerificationsPage(api: getIt<BuyerApi>()),
           ),
           profile,
         ],

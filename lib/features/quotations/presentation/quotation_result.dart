@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/features/separations/presentation/quotation_actions.dart';
 import 'package:inmonode/core/formatting/formats.dart';
 import 'package:inmonode/core/widgets/message_banner.dart';
 import 'package:inmonode/features/quotations/domain/quotation.dart';
@@ -91,6 +92,8 @@ class QuotationResult extends StatelessWidget {
         Text('Cronograma de cuotas', style: theme.textTheme.titleMedium),
         const SizedBox(height: 12),
         InstallmentSchedule(installments: quotation.installments, currency: currency),
+        const SizedBox(height: 24),
+        QuotationActions(quotation: quotation),
       ],
     );
   }

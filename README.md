@@ -1,5 +1,29 @@
 # InmoNode-Flutter
 
+## Implementación local del Sprint 3
+
+La rama `feature/sprint-3` amplía la base del Sprint 2 con:
+
+- US-16: filtros de área mínima, precio máximo y estado sobre los lotes descargados, con plano de los polígonos GeoJSON y selección de parcelas.
+- US-18 y US-19: descarga autenticada del cronograma PDF y solicitud de separación con confirmación, usando la cotización vigente. Las referencias de separaciones recientes se guardan por cuenta en almacenamiento seguro y se consultan desde **Mis lotes**.
+- US-20: selección de comprobante, carga directa al almacenamiento con URL firmada y registro de sus datos para verificación. El token de la sesión no se envía al almacenamiento.
+- US-21 y US-22: consulta del contrato, lectura del PDF, conformidad explícita y enlaces de firma y constancia cuando el backend los entrega.
+- US-23 a US-28: estado de cuenta, cuotas próximas o vencidas, historial paginado de comprobantes, certificado de no adeudo condicionado a `fullyPaid`, consolidación por moneda y designación de co-propietario con DNI.
+- US-54 y US-46: bandeja paginada de verificación con aprobación y rechazo motivado.
+- US-55: formulario Stripe en Web y Payment Sheet en Android. El monto y las claves públicas provienen del backend; cada intento lleva `Idempotency-Key`. La acreditación depende del webhook del servidor, y la pantalla permite consultar su confirmación.
+- US-57: carga de JPG/PNG hasta 5 MB desde el catálogo y galería en la ficha del proyecto, conservando la imagen de respaldo existente.
+- US-42: suscripción pública a los eventos de disponibilidad del proyecto, heartbeat y reconexión.
+
+### Validación y dependencias de entrega
+
+Ejecutar `flutter analyze --no-fatal-infos`, `flutter test` y `flutter build web --release`. El SDK Flutter instalado emite avisos de deprecación sobre `flutter/material.dart`; esta implementación conserva los imports del proyecto.
+
+Las integraciones deben validarse con cuentas BUYER, CATALOG_ADMIN y FINANCE_ADMIN en el backend que incluya los contratos del Sprint 3. Stripe requiere claves y webhook configurados en el servidor. La app nunca debe recibir la clave secreta de Stripe. La carga de archivos requiere que el almacenamiento permita PUT desde el origen web. Las pruebas automatizadas no acreditan cobros, firma real, correos de cuotas ni distribución por Firebase.
+
+El contrato actual de separación solo admite `quotationId`. La captura de datos personales en la primera separación indicada por T67 requiere acordar y exponer ese contrato en el backend. Los filtros operan sobre el catálogo ya descargado; todavía no envían los rangos como parámetros al servidor. La galería permite agregar fotos, pero no ordenarlas ni eliminarlas. La designación de co-propietario de esta versión admite DNI.
+
+El flujo de campo, OCR y cifrado Room del Sprint 3 corresponde a **InmoNode-Mobile**. El despliegue Vercel y la distribución del APK no se ejecutan al modificar este repositorio.
+
 Aplicación Flutter (Android y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo y verificación de comprobantes) descritas en el informe del proyecto.
 
 La operación del Agente Comercial de Campo (EP-01 y EP-02) se desarrolla en la aplicación Android nativa [InmoNode-Mobile](https://github.com/1ACC0238-2620-13981-NovaCorp-InmoNode/InmoNode-Mobile).

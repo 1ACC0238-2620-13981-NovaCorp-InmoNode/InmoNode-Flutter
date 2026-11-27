@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/core/network/authorized_client.dart';
 import 'package:inmonode/core/network/token_provider.dart';
 import 'package:inmonode/features/catalog/application/get_project_detail_use_case.dart';
@@ -53,6 +54,7 @@ final getIt = GetIt.instance;
 void setupDependencies() {
   _setupIam();
   _setupNetwork();
+  getIt.registerLazySingleton<BuyerApi>(() => BuyerApi(getIt<AuthorizedClient>()));
   _setupCatalog();
   _setupQuotations();
   _setupCatalogAdmin();
