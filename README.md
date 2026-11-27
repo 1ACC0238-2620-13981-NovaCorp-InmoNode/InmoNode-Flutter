@@ -9,7 +9,8 @@ La rama `feature/sprint-3` amplía la base del Sprint 2 con:
 - US-20: selección de comprobante, carga directa al almacenamiento con URL firmada y registro de sus datos para verificación. El token de la sesión no se envía al almacenamiento.
 - US-21 y US-22: consulta del contrato, lectura del PDF, conformidad explícita y enlaces de firma y constancia cuando el backend los entrega.
 - US-23 a US-28: estado de cuenta, cuotas próximas o vencidas, historial paginado de comprobantes, certificado de no adeudo condicionado a `fullyPaid`, consolidación por moneda y designación de co-propietario con DNI.
-- US-54 y US-46: bandeja paginada de verificación con aprobación y rechazo motivado.
+- US-54 y US-46: bandeja paginada de verificación con aprobación y rechazo motivado. Cada comprobante abre su archivo y, en las separaciones de campo, el documento de identidad; como sus enlaces duran 10 minutos, uno vencido se vuelve a pedir a la bandeja antes de abrirlo.
+- US-21 y US-45 (back-office): sección **Contratos** de `FINANCE_ADMIN` con la cola de separaciones verificadas sin contrato. Finanzas pide al backend el PDF del contrato, que responde 202 y lo genera en segundo plano; la app consulta la solicitud hasta que queda lista o falla, abre el PDF con un enlace nuevo y emite el contrato con `documentId` (el id de la solicitud) y `sizeBytes`, previa confirmación. Un PDF fallido o vencido se puede generar de nuevo. La cola se recarga cuando se aprueba un comprobante.
 - US-55: formulario Stripe en Web y Payment Sheet en Android. El monto y las claves públicas provienen del backend; cada intento lleva `Idempotency-Key`. La acreditación depende del webhook del servidor, y la pantalla permite consultar su confirmación.
 - US-57: carga de JPG/PNG hasta 5 MB desde el catálogo y galería en la ficha del proyecto, conservando la imagen de respaldo existente.
 - US-42: suscripción pública a los eventos de disponibilidad del proyecto, heartbeat y reconexión.
@@ -22,7 +23,7 @@ Las integraciones deben validarse con cuentas BUYER, CATALOG_ADMIN y FINANCE_ADM
 
 El contrato actual de separación solo admite `quotationId`. La captura de datos personales en la primera separación indicada por T67 requiere acordar y exponer ese contrato en el backend. Los filtros operan sobre el catálogo ya descargado; todavía no envían los rangos como parámetros al servidor. La galería permite agregar fotos, pero no ordenarlas ni eliminarlas. La designación de co-propietario de esta versión admite DNI y se cierra al emitirse el contrato; después requiere una adenda.
 
-La bandeja de verificación no muestra el archivo del comprobante, porque el backend entrega su enlace solo al comprador y una vez aprobado. La emisión del contrato por el back-office aún no tiene pantalla en esta app.
+El `statusUrl` de una solicitud de PDF llega desde la raíz del servidor (`/api/v1/document-requests/{id}`), así que la app la consulta por su id bajo `API_BASE_URL`, que ya termina en `/api/v1`. La generación del PDF usa la cola de mensajes del backend (RabbitMQ o su worker interno); la emisión con un PDF subido a mano y el reenvío a firma no tienen pantalla en esta app.
 
 ### Almacenamiento de archivos (CORS)
 
@@ -59,7 +60,7 @@ Android no aplica CORS.
 
 El flujo de campo, OCR y cifrado Room del Sprint 3 corresponde a **InmoNode-Mobile**. El despliegue Vercel y la distribución del APK no se ejecutan al modificar este repositorio.
 
-Aplicación Flutter (Android y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo y verificación de comprobantes) descritas en el informe del proyecto.
+Aplicación Flutter (Android y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo, verificación de comprobantes y emisión de contratos) descritas en el informe del proyecto.
 
 La operación del Agente Comercial de Campo (EP-01 y EP-02) se desarrolla en la aplicación Android nativa [InmoNode-Mobile](https://github.com/1ACC0238-2620-13981-NovaCorp-InmoNode/InmoNode-Mobile).
 
@@ -187,7 +188,7 @@ lib/
     ├── quotations/                     # Simulador y cotización PDF
     ├── separations/                    # Solicitud de separación web
     ├── vouchers/                       # Comprobantes y Mis Pagos
-    ├── contracts/                      # Mis Contratos, conformidad y co-titular
+    ├── contracts/                      # Back-office: cola y emisión de contratos
     ├── account_statement/              # Estado de Cuenta, alertas y No Adeudo
     ├── dashboard/                      # Consolidación de activos
     ├── catalog_admin/                  # Back-office: alta y publicación de catálogo
@@ -254,11 +255,12 @@ En **Catálogo**, `CATALOG_ADMIN` crea un proyecto con sus etapas y reglas de fi
 |---|---|---|---|---|
 | `catalog_admin` | Catálogo Inmobiliario (`CATALOG_ADMIN`) | US-51 Alta de proyecto, US-52 Alta de lote, US-53 Publicación de lote | Sprint 2 | `POST /catalog/projects`, `POST`/`GET /catalog/projects/{projectId}/lots`, `PUT /catalog/projects/{projectId}/publish`, `PUT /catalog/lots/{lotId}/publish` |
 | `verifications` | Control Financiero y Documental (`FINANCE_ADMIN`) | US-54 Verificación de comprobantes | Release 2 | `GET /verifications/pending`, `POST /verifications/{evidenceId}/approve`, `POST /verifications/{evidenceId}/reject` |
+| `contracts` | Control Financiero y Documental (`FINANCE_ADMIN`) | US-21 Emisión de contratos, US-45 Generación del PDF | Release 2 | `GET /contracts/to-issue`, `POST /reservations/{id}/contract/document-requests`, `GET /document-requests/{requestId}`, `POST /reservations/{id}/contract` |
 
 ### Navegación (`main`)
 
 - **Comprador:** Proyectos, Simulador, Estado de Cuenta, Mis Pagos, Mis Contratos y Perfil.
-- **Back-office:** Catálogo y Verificaciones.
+- **Back-office:** Catálogo para `CATALOG_ADMIN`; Verificaciones y Contratos para `FINANCE_ADMIN`.
 
 En el Sprint 2 se habilitan Proyectos, Simulador y Perfil para el comprador, y Catálogo para el back-office. Las demás secciones llegan con sus historias en el Release 2.
 
