@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:inmonode/features/iam/presentation/session_view_model.dart';
-
-import '../infrastructure/recent_separations.dart';
-
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/features/iam/presentation/session_view_model.dart';
 import 'package:inmonode/features/quotations/domain/quotation.dart';
+import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/infrastructure/recent_separations.dart';
 import 'package:inmonode/features/separations/presentation/reservation_page.dart';
 
 class QuotationActions extends StatelessWidget {
@@ -47,19 +46,28 @@ class QuotationActions extends StatelessWidget {
               'lots/${quotation.lotId}/separation-requests',
               {'quotationId': quotation.id},
             );
+            final transactionId = result['transactionId'] as String;
             final userId = getIt<SessionViewModel>().session?.userId;
             if (userId != null) {
-              await RecentSeparations(userId)
-                  .remember(result['transactionId'] as String);
+              await RecentSeparations(userId).remember(
+                RecentSeparation(
+                  transactionId: transactionId,
+                  lotCode: quotation.lotCode,
+                  requestedAt: DateTime.tryParse(
+                    result['requestedAt'] as String? ?? '',
+                  ),
+                ),
+              );
+            }
+            if (getIt.isRegistered<BuyerActivity>()) {
+              getIt<BuyerActivity>().changed();
             }
             if (context.mounted) {
               await Navigator.push(
                 context,
                 MaterialPageRoute<void>(
-                  builder: (_) => ReservationPage(
-                    api: api,
-                    transactionId: result['transactionId'] as String,
-                  ),
+                  builder: (_) =>
+                      ReservationPage(api: api, transactionId: transactionId),
                 ),
               );
             }

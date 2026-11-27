@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:inmonode/features/vouchers/presentation/voucher_upload_page.dart';
+import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/vouchers/presentation/voucher_upload_page.dart';
 
 class ReservationPage extends StatefulWidget {
   final BuyerApi api;
@@ -23,6 +25,12 @@ class _ReservationPageState extends State<ReservationPage> {
   void initState() {
     super.initState();
     reload();
+  }
+
+  /// Reloads this page and tells "Mis lotes" that the separation changed.
+  void changed() {
+    if (getIt.isRegistered<BuyerActivity>()) getIt<BuyerActivity>().changed();
+    if (mounted) setState(reload);
   }
 
   void reload() {
@@ -87,7 +95,7 @@ class _ReservationPageState extends State<ReservationPage> {
         'documentType': 'DNI',
         'documentNumber': document.text,
       });
-      if (mounted) setState(reload);
+      changed();
     } finally {
       name.dispose();
       document.dispose();
@@ -168,7 +176,7 @@ class _ReservationPageState extends State<ReservationPage> {
                       ),
                     ),
                   );
-                  if (mounted) setState(reload);
+                  changed();
                 },
                 child: const Text('Adjuntar comprobante'),
               ),
@@ -241,7 +249,7 @@ class _ReservationPageState extends State<ReservationPage> {
                   await widget.api.post(
                     'contracts/${contract['contractId']}/acknowledgment',
                   );
-                  if (mounted) setState(reload);
+                  changed();
                 },
               ),
             if (contract['acknowledgedAt'] != null)

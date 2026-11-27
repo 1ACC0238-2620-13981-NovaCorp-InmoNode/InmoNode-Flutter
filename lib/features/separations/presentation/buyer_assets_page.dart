@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
-import 'package:inmonode/features/iam/presentation/session_view_model.dart';
-
-import '../infrastructure/recent_separations.dart';
-import 'installment_payment_page.dart';
-
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/features/iam/presentation/session_view_model.dart';
+import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/infrastructure/recent_separations.dart';
+import 'package:inmonode/features/separations/presentation/installment_payment_page.dart';
 import 'package:inmonode/features/separations/presentation/reservation_page.dart';
 
 class BuyerAssetsPage extends StatefulWidget {
@@ -17,17 +16,39 @@ class BuyerAssetsPage extends StatefulWidget {
 }
 
 class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
-  Future<List<String>> loadRecent() =>
+  BuyerActivity? activity;
+  late Future<List<RecentSeparation>> recent;
+  late Future<dynamic> data;
+
+  Future<List<RecentSeparation>> loadRecent() =>
       getIt.isRegistered<SessionViewModel>() &&
           getIt<SessionViewModel>().session != null
       ? RecentSeparations(getIt<SessionViewModel>().session!.userId).read()
       : Future.value([]);
-  late Future<List<String>> recent = loadRecent();
-  late Future<dynamic> data;
+
+  /// This page stays alive in the navigation: it reads again when asked or when the buyer acts.
+  void reload() {
+    data = widget.api.get('account-statements');
+    recent = loadRecent();
+  }
+
+  void changed() {
+    if (mounted) setState(reload);
+  }
+
   @override
   void initState() {
     super.initState();
-    data = widget.api.get('account-statements');
+    reload();
+    if (getIt.isRegistered<BuyerActivity>()) {
+      activity = getIt<BuyerActivity>()..addListener(changed);
+    }
+  }
+
+  @override
+  void dispose() {
+    activity?.removeListener(changed);
+    super.dispose();
   }
 
   @override
@@ -36,10 +57,7 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
       title: const Text('Mis lotes'),
       actions: [
         IconButton(
-          onPressed: () => setState(() {
-            data = widget.api.get('account-statements');
-            recent = loadRecent();
-          }),
+          onPressed: () => setState(reload),
           icon: const Icon(Icons.refresh),
         ),
       ],
@@ -58,25 +76,35 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            FutureBuilder<List<String>>(
+            FutureBuilder<List<RecentSeparation>>(
               future: recent,
               builder: (context, snapshot) => Column(
                 children: [
-                  for (final id in snapshot.data ?? <String>[])
-                    ListTile(
-                      title: const Text('Separación reciente'),
-                      subtitle: Text(id),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => ReservationPage(
-                            api: widget.api,
-                            transactionId: id,
+                  // Once its contract opens an account statement, the lot is listed below.
+                  for (final separation
+                      in snapshot.data ?? <RecentSeparation>[])
+                    if (!statements.any(
+                      (item) =>
+                          item['transactionId'] == separation.transactionId,
+                    ))
+                      ListTile(
+                        title: Text(
+                          separation.lotCode == null
+                              ? 'Separación reciente'
+                              : 'Separación del lote ${separation.lotCode}',
+                        ),
+                        subtitle: Text(separation.transactionId),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => ReservationPage(
+                              api: widget.api,
+                              transactionId: separation.transactionId,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                 ],
               ),
             ),

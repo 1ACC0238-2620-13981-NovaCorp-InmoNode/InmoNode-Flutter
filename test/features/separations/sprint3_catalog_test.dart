@@ -12,9 +12,20 @@ void main() {
   test('recent separations remain isolated between buyer accounts', () async {
     FlutterSecureStorage.setMockInitialValues({});
     const buyer = RecentSeparations(1);
-    await buyer.remember('reservation-a');
-    await buyer.remember('reservation-a');
-    expect(await buyer.read(), ['reservation-a']);
+    const separation = RecentSeparation(transactionId: 'reservation-a', lotCode: 'A-02');
+    await buyer.remember(separation);
+    await buyer.remember(separation);
+    final read = await buyer.read();
+    expect(read.map((entry) => entry.transactionId), ['reservation-a']);
+    expect(read.single.lotCode, 'A-02');
     expect(await const RecentSeparations(2).read(), isEmpty);
+  });
+  test('recent separations keep the entries saved before they had a lot code', () async {
+    FlutterSecureStorage.setMockInitialValues({'buyer.1.separations': '["reservation-old"]'});
+    const buyer = RecentSeparations(1);
+    await buyer.remember(const RecentSeparation(transactionId: 'reservation-new', lotCode: 'B-01'));
+    final read = await buyer.read();
+    expect(read.map((entry) => entry.transactionId), ['reservation-new', 'reservation-old']);
+    expect(read.last.lotCode, isNull);
   });
 }

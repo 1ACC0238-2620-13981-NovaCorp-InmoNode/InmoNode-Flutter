@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
-import 'package:uuid/uuid.dart';
+import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:uuid/uuid.dart';
 
 import 'payment_form_native.dart'
     if (dart.library.js_interop) 'payment_form_web.dart';
@@ -47,6 +49,10 @@ class _InstallmentPaymentPageState extends State<InstallmentPaymentPage> {
   Future<void> refresh(Map<String, dynamic> payment) async {
     final result =
         await widget.api.get('$route/${payment['id']}') as Map<String, dynamic>;
+    if (result['status'] == 'SUCCEEDED' &&
+        getIt.isRegistered<BuyerActivity>()) {
+      getIt<BuyerActivity>().changed();
+    }
     if (mounted) setState(() => status = result);
   }
 

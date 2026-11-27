@@ -1,6 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
-import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/core/network/authorized_client.dart';
 import 'package:inmonode/core/network/token_provider.dart';
 import 'package:inmonode/features/catalog/application/get_project_detail_use_case.dart';
@@ -48,16 +47,24 @@ import 'package:inmonode/features/quotations/infrastructure/quotation_repository
 import 'package:inmonode/features/quotations/infrastructure/remote/quotation_api.dart';
 import 'package:inmonode/features/quotations/presentation/simulation_view_model.dart';
 import 'package:inmonode/features/quotations/presentation/simulator_view_model.dart';
+import 'package:inmonode/features/separations/application/buyer_activity.dart';
+import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
 final getIt = GetIt.instance;
 
 void setupDependencies() {
   _setupIam();
   _setupNetwork();
-  getIt.registerLazySingleton<BuyerApi>(() => BuyerApi(getIt<AuthorizedClient>()));
   _setupCatalog();
   _setupQuotations();
   _setupCatalogAdmin();
+  _setupSeparations();
+}
+
+/// Buyer's separations, vouchers, contracts and account statements, and the finance back office.
+void _setupSeparations() {
+  getIt.registerLazySingleton<BuyerApi>(() => BuyerApi(getIt<AuthorizedClient>()));
+  getIt.registerLazySingleton<BuyerActivity>(BuyerActivity.new);
 }
 
 void _setupCatalogAdmin() {
