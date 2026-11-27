@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
+import 'package:inmonode/core/formatting/formats.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
 import 'package:inmonode/features/iam/presentation/session_view_model.dart';
 import 'package:inmonode/features/quotations/domain/quotation.dart';
@@ -27,7 +28,7 @@ class QuotationActions extends StatelessWidget {
               builder: (context) => AlertDialog(
                 title: const Text('Separar lote'),
                 content: Text(
-                  'Solicitar la separación del lote ${quotation.lotCode} con una inicial de ${quotation.currency} ${quotation.initialPayment.toStringAsFixed(2)}. El servidor confirmará el plazo de bloqueo y la disponibilidad.',
+                  'Solicitar la separación del lote ${quotation.lotCode} con una inicial de ${Formats.money(quotation.initialPayment, currency: quotation.currency)}. El servidor confirmará el plazo de bloqueo y la disponibilidad.',
                 ),
                 actions: [
                   TextButton(

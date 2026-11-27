@@ -1,30 +1,41 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
+import 'package:inmonode/core/formatting/formats.dart';
 import 'package:inmonode/core/network/storage_upload.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/core/widgets/reading_list.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
 
+/// The buyer attaches the voucher of the down payment (US-46). Goes back with true once it was sent.
 class VoucherUploadPage extends StatefulWidget {
   final BuyerApi api;
   final String transactionId;
   final String currency;
+
+  /// The down payment the voucher must cover, shown as a reminder.
+  final Object? initialAmount;
   const VoucherUploadPage({
     super.key,
     required this.api,
     required this.transactionId,
     required this.currency,
+    this.initialAmount,
   });
   @override
   State<VoucherUploadPage> createState() => _VoucherUploadPageState();
 }
 
 class _VoucherUploadPageState extends State<VoucherUploadPage> {
+  static const int _maxBytes = 5242880;
+
   final form = GlobalKey<FormState>();
   final amount = TextEditingController();
   final operation = TextEditingController();
   final date = TextEditingController();
   final voucherId = const Uuid().v4();
+  DateTime? operationDate;
   XFile? file;
   @override
   void dispose() {
@@ -42,7 +53,7 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
       throw const FormatException('Selecciona el comprobante.');
     }
     final bytes = await selected.readAsBytes();
-    if (bytes.isEmpty || bytes.length > 5242880) {
+    if (bytes.isEmpty || bytes.length > _maxBytes) {
       throw const FormatException('El archivo debe tener entre 1 byte y 5 MB.');
     }
     final type = selected.name.toLowerCase().endsWith('.png')
@@ -61,16 +72,46 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
       metadata,
     ) as Map<String, dynamic>;
     await putToStorage(signed, bytes);
+    final day = operationDate!;
     await widget.api.post('vouchers', {
       ...metadata,
-      'amount': double.parse(amount.text),
+      'amount': Formats.parseAmount(amount.text),
       'currency': widget.currency,
-      'operationDate': date.text,
+      'operationDate':
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
       'operationCode': operation.text.trim(),
-      'manuallyCorrected': true,
+      // The buyer types the data: there is no OCR reading to correct, as in the field app.
+      'manuallyCorrected': false,
     });
     if (mounted) Navigator.pop(context, true);
     return true;
+  }
+
+  Future<void> chooseDate() async {
+    final now = DateTime.now();
+    final chosen = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year - 1),
+      lastDate: now,
+      initialDate: operationDate ?? now,
+    );
+    if (chosen == null) return;
+    setState(() {
+      operationDate = chosen;
+      date.text = Formats.date(chosen);
+    });
+  }
+
+  Future<void> chooseFile() async {
+    final selected = await openFile(
+      acceptedTypeGroups: [
+        const XTypeGroup(
+          label: 'Comprobante',
+          extensions: ['jpg', 'jpeg', 'png', 'pdf'],
+        ),
+      ],
+    );
+    if (selected != null && mounted) setState(() => file = selected);
   }
 
   @override
@@ -78,18 +119,25 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
     appBar: AppBar(title: const Text('Adjuntar comprobante')),
     body: Form(
       key: form,
-      child: ListView(
-        padding: const EdgeInsets.all(24),
+      child: ReadingList(
         children: [
-          Text('Moneda: ${widget.currency}'),
+          if (widget.initialAmount != null)
+            Text(
+              'Inicial a cubrir: ${BuyerLabels.money(widget.initialAmount, widget.currency)}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          const SizedBox(height: 8),
           TextFormField(
             controller: amount,
-            decoration: const InputDecoration(labelText: 'Monto pagado'),
+            decoration: InputDecoration(
+              labelText: 'Monto pagado (${widget.currency})',
+              hintText: 'Por ejemplo, 4,500.00',
+            ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             validator: (v) {
-              final number = double.tryParse(v ?? '');
-              return number == null || !number.isFinite || number <= 0
-                  ? 'Ingresa un monto positivo.'
+              final number = Formats.parseAmount(v ?? '');
+              return number == null || number <= 0
+                  ? 'Ingresa el monto, con hasta dos decimales.'
                   : null;
             },
           ),
@@ -104,41 +152,30 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
           TextFormField(
             controller: date,
             readOnly: true,
-            decoration: const InputDecoration(labelText: 'Fecha de operación'),
-            onTap: () async {
-              final now = DateTime.now();
-              final chosen = await showDatePicker(
-                context: context,
-                firstDate: DateTime(2000),
-                lastDate: now,
-                initialDate: now,
-              );
-              if (chosen != null) {
-                date.text =
-                    '${chosen.year}-${chosen.month.toString().padLeft(2, '0')}-${chosen.day.toString().padLeft(2, '0')}';
-              }
-            },
-            validator: (v) =>
-                v == null || v.isEmpty ? 'Selecciona la fecha.' : null,
+            decoration: const InputDecoration(
+              labelText: 'Fecha de operación',
+              suffixIcon: Icon(Icons.calendar_today),
+            ),
+            onTap: chooseDate,
+            validator: (_) =>
+                operationDate == null ? 'Selecciona la fecha.' : null,
           ),
           const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () async {
-              final selected = await openFile(
-                acceptedTypeGroups: [
-                  const XTypeGroup(
-                    label: 'Comprobante',
-                    extensions: ['jpg', 'jpeg', 'png', 'pdf'],
-                  ),
-                ],
-              );
-              if (selected != null && mounted) setState(() => file = selected);
-            },
-            child: Text(
-              file?.name ?? 'Seleccionar JPG, PNG o PDF (hasta 5 MB)',
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: chooseFile,
+              icon: const Icon(Icons.attach_file),
+              label: Text(
+                file?.name ?? 'Seleccionar JPG, PNG o PDF (hasta 5 MB)',
+              ),
             ),
           ),
-          AsyncAction(label: 'Enviar a verificación', action: upload),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AsyncAction(label: 'Enviar a verificación', action: upload),
+          ),
         ],
       ),
     ),

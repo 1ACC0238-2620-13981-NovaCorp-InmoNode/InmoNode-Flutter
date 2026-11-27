@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/core/widgets/load_failure.dart';
+import 'package:inmonode/core/widgets/reading_list.dart';
 import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
 import 'package:uuid/uuid.dart';
 
 import 'payment_form_native.dart'
@@ -63,31 +66,53 @@ class _InstallmentPaymentPageState extends State<InstallmentPaymentPage> {
       future: intent,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(child: Text(actionError(snapshot.error!)));
+          return LoadFailure(
+            message: actionError(snapshot.error!),
+            onRetry: () => setState(() => intent = start()),
+          );
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         final payment = snapshot.data as Map<String, dynamic>;
         final current = status ?? payment;
-        return ListView(
-          padding: const EdgeInsets.all(24),
+        final theme = Theme.of(context);
+        return ReadingList(
           children: [
-            Text('${payment['currency']} ${payment['amount']}'),
-            Text('Estado confirmado por el servidor: ${current['status']}'),
+            Text(
+              BuyerLabels.money(payment['amount'], payment['currency']),
+              style: theme.textTheme.headlineSmall,
+            ),
+            Text(
+              'Incluye la mora, si la cuota está vencida.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Text(BuyerLabels.paymentStatus(current['status'])),
             if (current['failureReason'] != null)
-              Text('${current['failureReason']}'),
-            if (current['status'] == 'OPEN' && payment['clientSecret'] != null)
+              Text(
+                'El último intento fue rechazado: ${current['failureReason']}',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            if (current['status'] == 'OPEN' &&
+                payment['clientSecret'] != null) ...[
+              const SizedBox(height: 16),
               paymentForm(
                 payment['clientSecret'] as String,
                 () => refresh(payment),
               ),
-            AsyncAction(
-              label: 'Consultar confirmación del pago',
-              action: () async {
-                await refresh(payment);
-                return true;
-              },
+            ],
+            const SizedBox(height: 16),
+            // The installment is credited when the gateway notifies the backend, not when the form closes.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AsyncAction(
+                label: 'Consultar confirmación del pago',
+                action: () async {
+                  await refresh(payment);
+                  return true;
+                },
+              ),
             ),
           ],
         );

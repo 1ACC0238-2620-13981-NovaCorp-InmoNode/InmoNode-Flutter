@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../infrastructure/project_events.dart';
+
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
 import 'lot_map.dart';
@@ -47,7 +49,9 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     super.initState();
     widget.viewModel.load(widget.summary.id);
     if (getIt.isRegistered<BuyerApi>()) {
-      events = ProjectEvents(widget.summary.id, () { if (mounted) widget.viewModel.load(widget.summary.id); })..connect();
+      events = ProjectEvents(widget.summary.id, () {
+        if (mounted) widget.viewModel.load(widget.summary.id);
+      })..connect();
     }
   }
 
@@ -69,6 +73,42 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
   double? minArea;
   LotStatus? status;
 
+  /// The lots the map and the list show; the filters read amounts as the buyer types them (`45,000`).
+  List<Lot> _filtered(List<Lot> lots) => [
+    for (final lot in lots)
+      if ((maxPrice == null || lot.price <= maxPrice!) &&
+          (minArea == null || lot.area >= minArea!) &&
+          (status == null || lot.status == status))
+        lot,
+  ];
+
+  void _showLot(Project project, Lot lot) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Lote ${lot.code}'),
+        content: Text(
+          '${Formats.area(lot.area)} · ${Formats.money(lot.price, currency: lot.currency)}\n'
+          '${CatalogLabels.lotStatus(lot.status)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cerrar'),
+          ),
+          if (lot.isAvailable)
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _simulate(project, lot);
+              },
+              child: const Text('Simular financiamiento'),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final summary = widget.summary;
@@ -80,6 +120,7 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
         builder: (context, child) {
           final viewModel = widget.viewModel;
           final project = viewModel.project;
+          final lots = _filtered(viewModel.lots);
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -194,11 +235,16 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                             width: 200,
                             child: TextField(
                               decoration: const InputDecoration(
-                                labelText: 'Precio máximo',
+                                labelText: 'Precio máximo (S/)',
+                                hintText: '45,000',
                               ),
-                              keyboardType: TextInputType.number,
-                              onChanged: (v) =>
-                                  setState(() => maxPrice = double.tryParse(v)),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              onChanged: (v) => setState(
+                                () => maxPrice = Formats.parseAmount(v),
+                              ),
                             ),
                           ),
                           SizedBox(
@@ -207,9 +253,13 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                               decoration: const InputDecoration(
                                 labelText: 'Área mínima (m²)',
                               ),
-                              keyboardType: TextInputType.number,
-                              onChanged: (v) =>
-                                  setState(() => minArea = double.tryParse(v)),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              onChanged: (v) => setState(
+                                () => minArea = Formats.parseAmount(v),
+                              ),
                             ),
                           ),
                           SizedBox(
@@ -240,50 +290,20 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                       ),
                       const SizedBox(height: 12),
                       LotMap(
-                        lots: viewModel.lots
-                            .where(
-                              (lot) =>
-                                  (maxPrice == null ||
-                                      lot.price <= maxPrice!) &&
-                                  (minArea == null || lot.area >= minArea!) &&
-                                  (status == null || lot.status == status),
-                            )
-                            .toList(),
-                        onSelected: (lot) {
-                          showDialog<void>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: Text('Lote ${lot.code}'),
-                              content: Text(
-                                '${lot.area} m² · ${lot.currency} ${lot.price}\n${CatalogLabels.lotStatus(lot.status)}',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text('Cerrar'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
+                        lots: lots,
+                        onSelected: (lot) => _showLot(project, lot),
                       ),
+                      if (lots.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Text('Ningún lote coincide con los filtros.'),
+                        ),
                       Card(
                         margin: EdgeInsets.zero,
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           children: [
-                            for (final (index, lot)
-                                in viewModel.lots
-                                    .where(
-                                      (lot) =>
-                                          (maxPrice == null ||
-                                              lot.price <= maxPrice!) &&
-                                          (minArea == null ||
-                                              lot.area >= minArea!) &&
-                                          (status == null ||
-                                              lot.status == status),
-                                    )
-                                    .indexed) ...[
+                            for (final (index, lot) in lots.indexed) ...[
                               if (index > 0) const Divider(height: 1),
                               LotTile(
                                 lot: lot,

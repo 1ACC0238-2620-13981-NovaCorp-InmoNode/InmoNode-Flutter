@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/core/widgets/load_failure.dart';
+import 'package:inmonode/core/widgets/reading_list.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
 
 class VerificationsPage extends StatefulWidget {
   final BuyerApi api;
@@ -24,16 +27,25 @@ class _VerificationsPageState extends State<VerificationsPage> {
 
   Future<bool> decide(dynamic item, bool approve) async {
     final reason = TextEditingController();
+    final form = GlobalKey<FormState>();
     try {
       final answer = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(approve ? 'Aprobar comprobante' : 'Rechazar comprobante'),
-          content: TextField(
-            controller: reason,
-            maxLength: 500,
-            decoration: InputDecoration(
-              labelText: approve ? 'Nota opcional' : 'Motivo obligatorio',
+          content: Form(
+            key: form,
+            child: TextFormField(
+              controller: reason,
+              maxLength: 500,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: approve ? 'Nota (opcional)' : 'Motivo del rechazo',
+                helperText: approve ? null : 'El comprador lo leerá.',
+              ),
+              validator: (v) => approve || (v ?? '').trim().isNotEmpty
+                  ? null
+                  : 'Escribe el motivo del rechazo.',
             ),
           ),
           actions: [
@@ -43,7 +55,7 @@ class _VerificationsPageState extends State<VerificationsPage> {
             ),
             FilledButton(
               onPressed: () {
-                if (approve || reason.text.trim().isNotEmpty) {
+                if (form.currentState!.validate()) {
                   Navigator.pop(context, true);
                 }
               },
@@ -70,6 +82,7 @@ class _VerificationsPageState extends State<VerificationsPage> {
       title: const Text('Verificación de comprobantes'),
       actions: [
         IconButton(
+          tooltip: 'Actualizar',
           onPressed: () => setState(reload),
           icon: const Icon(Icons.refresh),
         ),
@@ -79,7 +92,10 @@ class _VerificationsPageState extends State<VerificationsPage> {
       future: data,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(child: Text(actionError(snapshot.error!)));
+          return LoadFailure(
+            message: actionError(snapshot.error!),
+            onRetry: () => setState(reload),
+          );
         }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -88,73 +104,142 @@ class _VerificationsPageState extends State<VerificationsPage> {
         final items = result is List
             ? result
             : result['items'] as List<dynamic>;
-        return ListView(
-          padding: const EdgeInsets.all(24),
+        final totalCount = result is Map
+            ? (result['totalCount'] as num?)?.toInt() ?? items.length
+            : items.length;
+        return ReadingList(
           children: [
+            Text(
+              totalCount == 1
+                  ? '1 comprobante pendiente'
+                  : '$totalCount comprobantes pendientes',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
             if (items.isEmpty)
               const Text('No hay comprobantes pendientes en esta página.'),
-            for (final item in items)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Lote ${item['lotCode']} · ${item['currency']} ${item['amount']}',
-                      ),
-                      Text(
-                        'Operación ${item['operationCode']} · ${item['operationDate']}',
-                      ),
-                      if (item['late'] == true)
-                        const Text('Fuera de plazo: solo se permite rechazo.'),
-                      Wrap(
-                        spacing: 12,
-                        children: [
-                          if (item['late'] != true)
-                            AsyncAction(
-                              label: 'Aprobar',
-                              doneMessage: 'Comprobante aprobado. El lote queda reservado.',
-                              action: () => decide(item, true),
-                            ),
-                          AsyncAction(
-                            label: 'Rechazar',
-                            doneMessage: 'Comprobante rechazado. El comprador verá el motivo.',
-                            action: () => decide(item, false),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+            for (final item in items) ...[
+              _PendingCard(
+                item: item as Map<String, dynamic>,
+                onDecide: (approve) => decide(item, approve),
               ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: page == 1
-                      ? null
-                      : () => setState(() {
-                          page--;
-                          reload();
-                        }),
-                  child: const Text('Anterior'),
-                ),
-                Text('Página $page'),
-                TextButton(
-                  onPressed: items.length < 20
-                      ? null
-                      : () => setState(() {
-                          page++;
-                          reload();
-                        }),
-                  child: const Text('Siguiente'),
-                ),
-              ],
-            ),
+              const SizedBox(height: 12),
+            ],
+            if (page > 1 || totalCount > page * 20)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: page == 1
+                        ? null
+                        : () => setState(() {
+                            page--;
+                            reload();
+                          }),
+                    child: const Text('Anterior'),
+                  ),
+                  Text('Página $page'),
+                  TextButton(
+                    onPressed: totalCount <= page * 20
+                        ? null
+                        : () => setState(() {
+                            page++;
+                            reload();
+                          }),
+                    child: const Text('Siguiente'),
+                  ),
+                ],
+              ),
           ],
         );
       },
     ),
   );
+}
+
+/// One evidence of the queue: what was paid against what the reservation asks for.
+class _PendingCard extends StatelessWidget {
+  final Map<String, dynamic> item;
+  final Future<bool> Function(bool approve) onDecide;
+  const _PendingCard({required this.item, required this.onDecide});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final currency = item['currency'];
+    final amount = num.tryParse('${item['amount']}');
+    final initial = num.tryParse('${item['initialAmount']}');
+    final late = item['late'] == true;
+    final identityUrl = item['identityDocumentUrl'] as String?;
+    final details = [
+      'Operación ${item['operationCode']} del ${BuyerLabels.date(item['operationDate'])}',
+      'Inicial de la separación: ${BuyerLabels.money(item['initialAmount'], currency)}',
+      'Recibido el ${BuyerLabels.dateTime(item['submittedAt'])} · '
+          '${item['channel'] == 'FIELD' ? 'Agente de campo' : 'Portal web'}',
+      if (item['manuallyCorrected'] == true)
+        'El agente corrigió los datos que leyó el OCR.',
+      if (item['discountAmount'] != null)
+        'Descuento acordado: ${BuyerLabels.money(item['discountAmount'], currency)}',
+      if (item['bonus'] != null) 'Bono: ${item['bonus']}',
+      if (item['negotiationNotes'] != null)
+        'Notas de la negociación: ${item['negotiationNotes']}',
+    ];
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Lote ${item['lotCode']} · ${BuyerLabels.money(item['amount'], currency)}',
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            for (final line in details) Text(line),
+            if (amount != null && initial != null && amount < initial)
+              Text(
+                'El monto es menor que la inicial.',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            if (late)
+              Text(
+                'Llegó fuera de plazo: solo puede rechazarse.',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            if (item['identityDocumentPending'] == true)
+              Text(
+                'Documento de identidad pendiente.',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                if (!late)
+                  AsyncAction(
+                    label: 'Aprobar',
+                    doneMessage:
+                        'Comprobante aprobado. El lote queda reservado.',
+                    action: () => onDecide(true),
+                  ),
+                AsyncAction(
+                  label: 'Rechazar',
+                  doneMessage:
+                      'Comprobante rechazado. El comprador verá el motivo.',
+                  action: () => onDecide(false),
+                ),
+                if (identityUrl != null)
+                  AsyncAction(
+                    label: 'Ver documento de identidad',
+                    action: () => openDocument(identityUrl),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

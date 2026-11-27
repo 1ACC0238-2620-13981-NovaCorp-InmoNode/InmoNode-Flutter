@@ -33,6 +33,12 @@ class Formats {
 
   static String time(DateTime time) => _time.format(time);
 
+  /// A moment in the device's time zone: `27/11/2026 17:19`.
+  static String dateTime(DateTime moment) {
+    final local = moment.toLocal();
+    return '${_date.format(local)} ${_time.format(local)}';
+  }
+
   /// Reads an amount typed by the buyer, such as `4500`, `4,500.50` or `S/ 4500`. Commas only separate
   /// thousands, as in [money]; anything else, or more than two decimals, gives null.
   static double? parseAmount(String text) {

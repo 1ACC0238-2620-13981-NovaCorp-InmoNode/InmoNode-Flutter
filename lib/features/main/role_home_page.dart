@@ -52,13 +52,14 @@ class RoleHomePage extends StatelessWidget {
               createViewModel: () => getIt<SimulatorViewModel>(),
             ),
           ),
-          profile,
           ShellSection(
             label: 'Mis lotes',
             icon: Icons.receipt_long_outlined,
             selectedIcon: Icons.receipt_long,
             builder: (_) => BuyerAssetsPage(api: getIt<BuyerApi>()),
           ),
+          // The profile closes the navigation of every role.
+          profile,
         ],
       ),
       UserRole.catalogAdmin => RoleShell(
