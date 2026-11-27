@@ -7,7 +7,19 @@ import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
 
 class VerificationsPage extends StatefulWidget {
   final BuyerApi api;
-  const VerificationsPage({super.key, required this.api});
+
+  /// Called once a voucher is approved: its reservation can get its contract now.
+  final VoidCallback? onApproved;
+
+  /// Opens a file of the queue in the browser or the device's viewer.
+  final Future<bool> Function(String url) openLink;
+
+  const VerificationsPage({
+    super.key,
+    required this.api,
+    this.onApproved,
+    this.openLink = openDocument,
+  });
   @override
   State<VerificationsPage> createState() => _VerificationsPageState();
 }
@@ -21,8 +33,10 @@ class _VerificationsPageState extends State<VerificationsPage> {
     reload();
   }
 
+  String get pagePath => 'verifications/pending?page=$page&limit=20';
+
   void reload() {
-    data = widget.api.get('verifications/pending?page=$page&limit=20');
+    data = widget.api.get(pagePath);
   }
 
   Future<bool> decide(dynamic item, bool approve) async {
@@ -35,8 +49,43 @@ class _VerificationsPageState extends State<VerificationsPage> {
       'verifications/${item['evidenceId']}/${approve ? 'approve' : 'reject'}',
       {approve ? 'note' : 'reason': text},
     );
+    if (approve) widget.onApproved?.call();
     if (mounted) setState(reload);
     return true;
+  }
+
+  /// Opens the voucher or the identity document of [item], named by its [field]. Their links last 10
+  /// minutes, so an expired one is read again from the queue first.
+  Future<bool> openFile(Map<String, dynamic> item, String field) async {
+    var current = item;
+    if (_expired(item['${field}ExpiresAt'])) {
+      final fresh = await widget.api.get(pagePath);
+      if (mounted) {
+        setState(() {
+          data = Future.value(fresh);
+        });
+      }
+      final items = fresh is List ? fresh : fresh['items'] as List<dynamic>;
+      final same = items.cast<Map<String, dynamic>>().where(
+        (other) => other['evidenceId'] == item['evidenceId'],
+      );
+      if (same.isEmpty) {
+        throw const FormatException('Este comprobante ya fue decidido.');
+      }
+      current = same.first;
+    }
+    final url = current[field] as String?;
+    if (url == null) {
+      throw const FormatException('El archivo ya no está disponible.');
+    }
+    return widget.openLink(url);
+  }
+
+  /// Whether a link expires within the next 30 seconds, the time to open it.
+  static bool _expired(Object? expiresAt) {
+    final moment = expiresAt is String ? DateTime.tryParse(expiresAt) : null;
+    return moment != null &&
+        DateTime.now().isAfter(moment.subtract(const Duration(seconds: 30)));
   }
 
   @override
@@ -85,6 +134,7 @@ class _VerificationsPageState extends State<VerificationsPage> {
               _PendingCard(
                 item: item as Map<String, dynamic>,
                 onDecide: (approve) => decide(item, approve),
+                onOpen: (field) => openFile(item, field),
               ),
               const SizedBox(height: 12),
             ],
@@ -124,7 +174,14 @@ class _VerificationsPageState extends State<VerificationsPage> {
 class _PendingCard extends StatelessWidget {
   final Map<String, dynamic> item;
   final Future<bool> Function(bool approve) onDecide;
-  const _PendingCard({required this.item, required this.onDecide});
+
+  /// Opens the file whose link is in [field] of [item].
+  final Future<bool> Function(String field) onOpen;
+  const _PendingCard({
+    required this.item,
+    required this.onDecide,
+    required this.onOpen,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -133,7 +190,6 @@ class _PendingCard extends StatelessWidget {
     final amount = num.tryParse('${item['amount']}');
     final initial = num.tryParse('${item['initialAmount']}');
     final late = item['late'] == true;
-    final identityUrl = item['identityDocumentUrl'] as String?;
     final details = [
       'Operación ${item['operationCode']} del ${BuyerLabels.date(item['operationDate'])}',
       'Inicial de la separación: ${BuyerLabels.money(item['initialAmount'], currency)}',
@@ -180,6 +236,17 @@ class _PendingCard extends StatelessWidget {
               spacing: 12,
               runSpacing: 8,
               children: [
+                // The file first: finance compares it with the data read from it before deciding.
+                if (item['voucherFileUrl'] != null)
+                  AsyncAction(
+                    label: 'Ver comprobante',
+                    action: () => onOpen('voucherFileUrl'),
+                  ),
+                if (item['identityDocumentUrl'] != null)
+                  AsyncAction(
+                    label: 'Ver documento de identidad',
+                    action: () => onOpen('identityDocumentUrl'),
+                  ),
                 if (!late)
                   AsyncAction(
                     label: 'Aprobar',
@@ -193,11 +260,6 @@ class _PendingCard extends StatelessWidget {
                       'Comprobante rechazado. El comprador verá el motivo.',
                   action: () => onDecide(false),
                 ),
-                if (identityUrl != null)
-                  AsyncAction(
-                    label: 'Ver documento de identidad',
-                    action: () => openDocument(identityUrl),
-                  ),
               ],
             ),
           ],

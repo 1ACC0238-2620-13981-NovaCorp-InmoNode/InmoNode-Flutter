@@ -61,4 +61,105 @@ void main() {
     expect(find.text('Comprobante rechazado. El comprador verá el motivo.'), findsOneWidget);
     expect(find.text('0 comprobantes pendientes'), findsOneWidget);
   });
+
+  Map<String, Object?> withVoucher(String url, DateTime expiresAt) => {
+    'evidenceId': 7,
+    'amount': 4500,
+    'currency': 'PEN',
+    'operationDate': '2026-11-26',
+    'operationCode': 'OP-901',
+    'late': false,
+    'submittedAt': DateTime(2026, 11, 27, 9, 30).toUtc().toIso8601String(),
+    'channel': 'WEB',
+    'initialAmount': 4500,
+    'lotCode': 'A-03',
+    'voucherFileUrl': url,
+    'voucherFileUrlExpiresAt': expiresAt.toUtc().toIso8601String(),
+    'identityDocumentPending': false,
+  };
+
+  testWidgets('the voucher opens from its card while its link lasts', (tester) async {
+    var reads = 0;
+    final opened = <String>[];
+    final api = BuyerApi(
+      MockClient((request) async {
+        reads++;
+        final item = withVoucher('https://files.test/voucher-1', DateTime.now().add(const Duration(minutes: 9)));
+        return json({'items': [item], 'totalCount': 1, 'page': 1, 'limit': 20});
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerificationsPage(api: api, openLink: (url) async {
+          opened.add(url);
+          return true;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ver documento de identidad'), findsNothing);
+
+    await tester.tap(find.text('Ver comprobante'));
+    await tester.pumpAndSettle();
+
+    expect(opened, ['https://files.test/voucher-1']);
+    expect(reads, 1);
+  });
+
+  testWidgets('an expired voucher link is read again from the queue before opening it', (tester) async {
+    var reads = 0;
+    final opened = <String>[];
+    final api = BuyerApi(
+      MockClient((request) async {
+        reads++;
+        final item = reads == 1
+            ? withVoucher('https://files.test/old', DateTime.now().subtract(const Duration(minutes: 1)))
+            : withVoucher('https://files.test/new', DateTime.now().add(const Duration(minutes: 10)));
+        return json({'items': [item], 'totalCount': 1, 'page': 1, 'limit': 20});
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerificationsPage(api: api, openLink: (url) async {
+          opened.add(url);
+          return true;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ver comprobante'));
+    await tester.pumpAndSettle();
+
+    expect(opened, ['https://files.test/new']);
+    expect(reads, 2);
+  });
+
+  testWidgets('approving a voucher tells the contract queue', (tester) async {
+    var approved = 0;
+    var pending = [withVoucher('https://files.test/voucher-1', DateTime.now().add(const Duration(minutes: 9)))];
+    final api = BuyerApi(
+      MockClient((request) async {
+        if (request.method == 'POST') {
+          pending = [];
+          return http.Response('', 204);
+        }
+        return json({'items': pending, 'totalCount': pending.length, 'page': 1, 'limit': 20});
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerificationsPage(api: api, onApproved: () => approved++),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aprobar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    expect(approved, 1);
+    expect(find.text('Comprobante aprobado. El lote queda reservado.'), findsOneWidget);
+  });
 }
