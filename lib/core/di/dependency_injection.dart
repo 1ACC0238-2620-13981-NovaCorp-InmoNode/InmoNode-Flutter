@@ -18,6 +18,14 @@ import 'package:inmonode/features/catalog_admin/domain/admin_catalog_repository.
 import 'package:inmonode/features/catalog_admin/infrastructure/admin_catalog_repository_impl.dart';
 import 'package:inmonode/features/catalog_admin/infrastructure/remote/admin_catalog_api.dart';
 import 'package:inmonode/features/catalog_admin/presentation/admin_catalog_view_model.dart';
+import 'package:inmonode/features/contracts/application/contract_queue_activity.dart';
+import 'package:inmonode/features/contracts/application/generate_contract_use_case.dart';
+import 'package:inmonode/features/contracts/application/get_contracts_to_issue_use_case.dart';
+import 'package:inmonode/features/contracts/application/issue_contract_use_case.dart';
+import 'package:inmonode/features/contracts/domain/contract_issuing_repository.dart';
+import 'package:inmonode/features/contracts/infrastructure/contract_issuing_repository_impl.dart';
+import 'package:inmonode/features/contracts/infrastructure/remote/contracts_api.dart';
+import 'package:inmonode/features/contracts/presentation/contracts_view_model.dart';
 import 'package:inmonode/features/iam/application/refresh_session_use_case.dart';
 import 'package:inmonode/features/iam/application/register_account_use_case.dart';
 import 'package:inmonode/features/iam/application/request_password_reset_use_case.dart';
@@ -59,12 +67,39 @@ void setupDependencies() {
   _setupQuotations();
   _setupCatalogAdmin();
   _setupSeparations();
+  _setupContracts();
 }
 
 /// Buyer's separations, vouchers, contracts and account statements, and the finance back office.
 void _setupSeparations() {
   getIt.registerLazySingleton<BuyerApi>(() => BuyerApi(getIt<AuthorizedClient>()));
   getIt.registerLazySingleton<BuyerActivity>(BuyerActivity.new);
+}
+
+/// Contract queue of the finance back office (US-21, US-45).
+void _setupContracts() {
+  getIt.registerLazySingleton<ContractsApi>(() => ContractsApi(client: getIt<AuthorizedClient>()));
+  getIt.registerLazySingleton<ContractIssuingRepository>(
+    () => ContractIssuingRepositoryImpl(api: getIt<ContractsApi>()),
+  );
+  getIt.registerLazySingleton<GetContractsToIssueUseCase>(
+    () => GetContractsToIssueUseCase(repository: getIt<ContractIssuingRepository>()),
+  );
+  getIt.registerLazySingleton<GenerateContractUseCase>(
+    () => GenerateContractUseCase(repository: getIt<ContractIssuingRepository>()),
+  );
+  getIt.registerLazySingleton<IssueContractUseCase>(
+    () => IssueContractUseCase(repository: getIt<ContractIssuingRepository>()),
+  );
+  getIt.registerLazySingleton<ContractQueueActivity>(ContractQueueActivity.new);
+  // Its section creates it once per session, since it keeps the PDFs generated for the queue.
+  getIt.registerFactory<ContractsViewModel>(
+    () => ContractsViewModel(
+      getContractsToIssue: getIt<GetContractsToIssueUseCase>(),
+      generateContract: getIt<GenerateContractUseCase>(),
+      issueContract: getIt<IssueContractUseCase>(),
+    ),
+  );
 }
 
 void _setupCatalogAdmin() {

@@ -3,6 +3,9 @@ import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/features/separations/presentation/buyer_assets_page.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/features/verifications/presentation/verifications_page.dart';
+import 'package:inmonode/features/contracts/application/contract_queue_activity.dart';
+import 'package:inmonode/features/contracts/presentation/contracts_page.dart';
+import 'package:inmonode/features/contracts/presentation/contracts_view_model.dart';
 import 'package:inmonode/features/catalog/presentation/projects_page.dart';
 import 'package:inmonode/features/catalog/presentation/projects_view_model.dart';
 import 'package:inmonode/features/catalog_admin/presentation/admin_catalog_page.dart';
@@ -81,7 +84,19 @@ class RoleHomePage extends StatelessWidget {
             label: 'Verificaciones',
             icon: Icons.fact_check_outlined,
             selectedIcon: Icons.fact_check,
-            builder: (_) => VerificationsPage(api: getIt<BuyerApi>()),
+            builder: (_) => VerificationsPage(
+              api: getIt<BuyerApi>(),
+              onApproved: getIt<ContractQueueActivity>().changed,
+            ),
+          ),
+          ShellSection(
+            label: 'Contratos',
+            icon: Icons.history_edu_outlined,
+            selectedIcon: Icons.history_edu,
+            builder: (_) => ContractsPage(
+              createViewModel: () => getIt<ContractsViewModel>(),
+              activity: getIt<ContractQueueActivity>(),
+            ),
           ),
           profile,
         ],
