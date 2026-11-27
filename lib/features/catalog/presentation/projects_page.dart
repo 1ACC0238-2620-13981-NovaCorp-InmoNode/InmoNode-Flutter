@@ -27,8 +27,11 @@ class _ProjectsPageState extends State<ProjectsPage> {
     widget.viewModel.load();
   }
 
-  void _open(ProjectSummary project) {
-    Navigator.of(context).push(ProjectDetailPage.route(project));
+  /// The list stays alive in the navigation: it reads again on return, since the buyer may have
+  /// separated a lot.
+  Future<void> _open(ProjectSummary project) async {
+    await Navigator.of(context).push(ProjectDetailPage.route(project));
+    if (mounted) widget.viewModel.load();
   }
 
   @override

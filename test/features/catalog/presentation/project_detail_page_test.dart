@@ -36,4 +36,22 @@ void main() {
 
     expect(find.text('Ningún lote coincide con los filtros.'), findsOneWidget);
   });
+
+  testWidgets('the header counts the lots as they are now, not as the catalog card did', (tester) async {
+    final repository = FakeProjectRepository()
+      ..onGetProject = ((_) async => testProject())
+      ..onGetLots = ((_) async => [testLot(), testLot(id: 2, code: 'A-02', status: LotStatus.reserved)]);
+    final viewModel = ProjectDetailViewModel(getProjectDetail: GetProjectDetailUseCase(repository: repository));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProjectDetailPage(
+          summary: testSummary(totalLots: 2, availabilityPercentage: 100),
+          viewModel: viewModel,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 de 2 lotes disponibles (50 %)'), findsOneWidget);
+  });
 }

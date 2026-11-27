@@ -171,7 +171,9 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  AvailabilityBar(project: summary),
+                  AvailabilityBar(
+                    project: _withLiveAvailability(summary, viewModel.lots),
+                  ),
                   if (summary.soldOut) ...[
                     const SizedBox(height: 16),
                     const MessageBanner.info(
@@ -479,4 +481,21 @@ class LotStatusLabel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The card's figures until the lots load; then the live ones, since separations change them while the
+/// buyer looks at the project.
+ProjectSummary _withLiveAvailability(ProjectSummary summary, List<Lot> lots) {
+  if (lots.isEmpty) return summary;
+  final available = lots.where((lot) => lot.isAvailable).length;
+  return ProjectSummary(
+    id: summary.id,
+    name: summary.name,
+    location: summary.location,
+    coverImageUrl: summary.coverImageUrl,
+    priceRange: summary.priceRange,
+    totalLots: lots.length,
+    availabilityPercentage: available * 100 / lots.length,
+    soldOut: summary.soldOut,
+  );
 }
