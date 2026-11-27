@@ -26,54 +26,17 @@ class _VerificationsPageState extends State<VerificationsPage> {
   }
 
   Future<bool> decide(dynamic item, bool approve) async {
-    final reason = TextEditingController();
-    final form = GlobalKey<FormState>();
-    try {
-      final answer = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(approve ? 'Aprobar comprobante' : 'Rechazar comprobante'),
-          content: Form(
-            key: form,
-            child: TextFormField(
-              controller: reason,
-              maxLength: 500,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: approve ? 'Nota (opcional)' : 'Motivo del rechazo',
-                helperText: approve ? null : 'El comprador lo leerá.',
-              ),
-              validator: (v) => approve || (v ?? '').trim().isNotEmpty
-                  ? null
-                  : 'Escribe el motivo del rechazo.',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (form.currentState!.validate()) {
-                  Navigator.pop(context, true);
-                }
-              },
-              child: const Text('Confirmar'),
-            ),
-          ],
-        ),
-      );
-      if (answer != true) return false;
-      await widget.api.post(
-        'verifications/${item['evidenceId']}/${approve ? 'approve' : 'reject'}',
-        {approve ? 'note' : 'reason': reason.text.trim()},
-      );
-      if (mounted) setState(reload);
-      return true;
-    } finally {
-      reason.dispose();
-    }
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => _DecisionDialog(approve: approve),
+    );
+    if (text == null) return false;
+    await widget.api.post(
+      'verifications/${item['evidenceId']}/${approve ? 'approve' : 'reject'}',
+      {approve ? 'note' : 'reason': text},
+    );
+    if (mounted) setState(reload);
+    return true;
   }
 
   @override
@@ -240,6 +203,64 @@ class _PendingCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Asks for the rejection's reason, or an optional note to approve. Answers null when cancelled; it owns
+/// its field, so the field lives until its closing animation ends.
+class _DecisionDialog extends StatefulWidget {
+  final bool approve;
+  const _DecisionDialog({required this.approve});
+
+  @override
+  State<_DecisionDialog> createState() => _DecisionDialogState();
+}
+
+class _DecisionDialogState extends State<_DecisionDialog> {
+  final form = GlobalKey<FormState>();
+  final text = TextEditingController();
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final approve = widget.approve;
+    return AlertDialog(
+      title: Text(approve ? 'Aprobar comprobante' : 'Rechazar comprobante'),
+      content: Form(
+        key: form,
+        child: TextFormField(
+          controller: text,
+          maxLength: 500,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: approve ? 'Nota (opcional)' : 'Motivo del rechazo',
+            helperText: approve ? null : 'El comprador lo leerá.',
+          ),
+          validator: (v) => approve || (v ?? '').trim().isNotEmpty
+              ? null
+              : 'Escribe el motivo del rechazo.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (form.currentState!.validate()) {
+              Navigator.pop(context, text.text.trim());
+            }
+          },
+          child: const Text('Confirmar'),
+        ),
+      ],
     );
   }
 }

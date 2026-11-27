@@ -47,69 +47,15 @@ class _ReservationPageState extends State<ReservationPage> {
   }
 
   Future<bool> designateCoOwner(Map<String, dynamic>? current) async {
-    final name = TextEditingController(text: current?['fullName'] as String?);
-    final document = TextEditingController(
-      text: current?['documentNumber'] as String?,
+    final coOwner = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _CoOwnerDialog(current: current),
     );
-    final key = GlobalKey<FormState>();
-    try {
-      final accepted = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Designar co-propietario'),
-          content: Form(
-            key: key,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: name,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre completo',
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Ingresa el nombre.'
-                      : null,
-                ),
-                TextFormField(
-                  controller: document,
-                  decoration: const InputDecoration(
-                    labelText: 'DNI (8 dígitos)',
-                  ),
-                  validator: (v) => RegExp(r'^\d{8}$').hasMatch(v ?? '')
-                      ? null
-                      : 'Ingresa un DNI válido.',
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (key.currentState!.validate()) Navigator.pop(context, true);
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      );
-      if (accepted != true) return false;
-      final saved = await widget.api.post('$route/co-owner', {
-        'fullName': name.text.trim(),
-        'documentType': 'DNI',
-        'documentNumber': document.text,
-      });
-      savedCoOwner = saved as Map<String, dynamic>?;
-      changed();
-      return true;
-    } finally {
-      name.dispose();
-      document.dispose();
-    }
+    if (coOwner == null) return false;
+    final saved = await widget.api.post('$route/co-owner', coOwner);
+    savedCoOwner = saved as Map<String, dynamic>?;
+    changed();
+    return true;
   }
 
   Future<void> attachVoucher(String currency, Object? initialAmount) async {
@@ -361,4 +307,75 @@ class _EvidenceTile extends StatelessWidget {
           : AsyncAction(label: 'Abrir', action: () => openDocument(url)),
     );
   }
+}
+
+/// Asks for the co-owner's name and DNI. It owns its fields, so they live until its closing animation ends.
+class _CoOwnerDialog extends StatefulWidget {
+  final Map<String, dynamic>? current;
+  const _CoOwnerDialog({this.current});
+
+  @override
+  State<_CoOwnerDialog> createState() => _CoOwnerDialogState();
+}
+
+class _CoOwnerDialogState extends State<_CoOwnerDialog> {
+  final form = GlobalKey<FormState>();
+  late final name = TextEditingController(
+    text: widget.current?['fullName'] as String?,
+  );
+  late final document = TextEditingController(
+    text: widget.current?['documentNumber'] as String?,
+  );
+
+  @override
+  void dispose() {
+    name.dispose();
+    document.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Designar co-propietario'),
+    content: Form(
+      key: form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            controller: name,
+            maxLength: 200,
+            decoration: const InputDecoration(labelText: 'Nombre completo'),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Ingresa el nombre.' : null,
+          ),
+          TextFormField(
+            controller: document,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'DNI (8 dígitos)'),
+            validator: (v) => RegExp(r'^\d{8}$').hasMatch(v ?? '')
+                ? null
+                : 'Ingresa un DNI válido.',
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (!form.currentState!.validate()) return;
+          Navigator.pop(context, {
+            'fullName': name.text.trim(),
+            'documentType': 'DNI',
+            'documentNumber': document.text,
+          });
+        },
+        child: const Text('Guardar'),
+      ),
+    ],
+  );
 }
