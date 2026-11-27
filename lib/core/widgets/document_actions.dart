@@ -1,3 +1,4 @@
+import 'package:file_saver/file_saver.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -5,15 +6,25 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:inmonode/core/network/api_exception.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
-Future<void> savePdf(BuyerApi api, String path, String name) async {
+/// Downloads the PDF at [path] and saves it as `[baseName].pdf`. Answers false when the user closes the
+/// save dialog.
+///
+/// The browser downloads it. Android shows the system "Save to" dialog: file_selector has no save dialog
+/// there, and that dialog needs no storage permission.
+Future<bool> savePdf(BuyerApi api, String path, String baseName) async {
   final bytes = await api.pdf(path);
-  final file = XFile.fromData(bytes, mimeType: 'application/pdf', name: name);
   if (kIsWeb) {
-    await file.saveTo(name);
-  } else {
-    final location = await getSaveLocation(suggestedName: name);
-    if (location != null) await file.saveTo(location.path);
+    final name = '$baseName.pdf';
+    await XFile.fromData(bytes, mimeType: 'application/pdf', name: name).saveTo(name);
+    return true;
   }
+  final location = await FileSaver.instance.saveAs(
+    name: baseName,
+    bytes: bytes,
+    fileExtension: 'pdf',
+    mimeType: MimeType.pdf,
+  );
+  return location != null;
 }
 
 Future<void> openDocument(String value) async {

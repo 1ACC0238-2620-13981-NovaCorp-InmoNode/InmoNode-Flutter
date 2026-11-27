@@ -70,7 +70,7 @@ class QuotationActions extends StatelessWidget {
           action: () => savePdf(
             api,
             'quotations/${quotation.id}/download',
-            'cronograma-${quotation.id}.pdf',
+            'cronograma-${quotation.id}',
           ),
         ),
       ],

@@ -148,7 +148,7 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
                               action: () => savePdf(
                                 widget.api,
                                 'account-statements/${item['id']}/no-debt-certificate',
-                                'certificado-${item['id']}.pdf',
+                                'certificado-${item['id']}',
                               ),
                             ),
                         ],
