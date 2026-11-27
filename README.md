@@ -5,7 +5,7 @@
 La rama `feature/sprint-3` amplía la base del Sprint 2 con:
 
 - US-16: filtros de área mínima, precio máximo y estado sobre los lotes descargados, con plano de los polígonos GeoJSON y selección de parcelas.
-- US-18 y US-19: descarga autenticada del cronograma PDF y solicitud de separación con confirmación, usando la cotización vigente. Las referencias de separaciones recientes se guardan por cuenta en almacenamiento seguro y se consultan desde **Mis lotes**.
+- US-18 y US-19: descarga autenticada del cronograma PDF y solicitud de separación con confirmación, usando la cotización vigente. Las referencias de separaciones recientes, con el código del lote, se guardan por cuenta en almacenamiento seguro y se consultan desde **Mis lotes**, que se recarga cuando el comprador separa un lote o actúa sobre él.
 - US-20: selección de comprobante, carga directa al almacenamiento con URL firmada y registro de sus datos para verificación. El token de la sesión no se envía al almacenamiento.
 - US-21 y US-22: consulta del contrato, lectura del PDF, conformidad explícita y enlaces de firma y constancia cuando el backend los entrega.
 - US-23 a US-28: estado de cuenta, cuotas próximas o vencidas, historial paginado de comprobantes, certificado de no adeudo condicionado a `fullyPaid`, consolidación por moneda y designación de co-propietario con DNI.
@@ -16,11 +16,46 @@ La rama `feature/sprint-3` amplía la base del Sprint 2 con:
 
 ### Validación y dependencias de entrega
 
-Ejecutar `flutter analyze --no-fatal-infos`, `flutter test` y `flutter build web --release`. El SDK Flutter instalado emite avisos de deprecación sobre `flutter/material.dart`; esta implementación conserva los imports del proyecto.
+Ejecutar `flutter analyze`, `flutter test`, `flutter build web --release` y `flutter build apk --release` con el SDK que fija la integración continua (Flutter 3.47.9). Con esa versión, el análisis no reporta avisos.
 
-Las integraciones deben validarse con cuentas BUYER, CATALOG_ADMIN y FINANCE_ADMIN en el backend que incluya los contratos del Sprint 3. Stripe requiere claves y webhook configurados en el servidor. La app nunca debe recibir la clave secreta de Stripe. La carga de archivos requiere que el almacenamiento permita PUT desde el origen web. Las pruebas automatizadas no acreditan cobros, firma real, correos de cuotas ni distribución por Firebase.
+Las integraciones deben validarse con cuentas BUYER, CATALOG_ADMIN y FINANCE_ADMIN en el backend que incluya los contratos del Sprint 3. Stripe requiere claves y webhook configurados en el servidor. La app nunca debe recibir la clave secreta de Stripe. Las pruebas automatizadas no acreditan cobros, firma real, correos de cuotas ni distribución por Firebase.
 
-El contrato actual de separación solo admite `quotationId`. La captura de datos personales en la primera separación indicada por T67 requiere acordar y exponer ese contrato en el backend. Los filtros operan sobre el catálogo ya descargado; todavía no envían los rangos como parámetros al servidor. La galería permite agregar fotos, pero no ordenarlas ni eliminarlas. La designación de co-propietario de esta versión admite DNI.
+El contrato actual de separación solo admite `quotationId`. La captura de datos personales en la primera separación indicada por T67 requiere acordar y exponer ese contrato en el backend. Los filtros operan sobre el catálogo ya descargado; todavía no envían los rangos como parámetros al servidor. La galería permite agregar fotos, pero no ordenarlas ni eliminarlas. La designación de co-propietario de esta versión admite DNI y se cierra al emitirse el contrato; después requiere una adenda.
+
+La bandeja de verificación no muestra el archivo del comprobante, porque el backend entrega su enlace solo al comprador y una vez aprobado. La emisión del contrato por el back-office aún no tiene pantalla en esta app.
+
+### Almacenamiento de archivos (CORS)
+
+En Web, el navegador sube los comprobantes y las fotografías de la galería directamente al almacenamiento con la URL firmada (`PUT`). También descarga las fotografías de la galería con `fetch` (`GET`), porque CanvasKit dibuja las imágenes a partir de sus bytes. Si el bucket no permite esos métodos desde el origen de la app, el navegador bloquea la petición antes de enviarla y la app indica que el archivo no llegó al almacenamiento. En producción, el bucket S3 necesita una regla CORS como esta:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://inmonode-swart.vercel.app", "http://localhost:5173"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3000
+  }
+]
+```
+
+Con el Docker Compose de InmoNode-Backend, RustFS lee el origen de `RUSTFS_CORS_ALLOWED_ORIGINS`. Basta un `docker-compose.override.yml` junto al del backend:
+
+```yaml
+services:
+  inmonode-storage:
+    environment:
+      RUSTFS_CORS_ALLOWED_ORIGINS: "http://localhost:5173"
+```
+
+Android no aplica CORS.
+
+### Android
+
+- El cronograma y el certificado de no adeudo se guardan con el diálogo **Guardar en** del sistema, que no requiere permisos de almacenamiento.
+- Los contratos, comprobantes y constancias se abren en el navegador del dispositivo. La app solo abre enlaces `https`, salvo en `localhost`, `127.0.0.1` y `10.0.2.2`, donde el almacenamiento local responde por `http`.
+- El emulador alcanza el backend local en `10.0.2.2`: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1`. Solo las compilaciones debug permiten `http` a esos hosts (`android/app/src/debug/res/xml/network_security_config.xml`); el APK de release exige `https`.
 
 El flujo de campo, OCR y cifrado Room del Sprint 3 corresponde a **InmoNode-Mobile**. El despliegue Vercel y la distribución del APK no se ejecutan al modificar este repositorio.
 
