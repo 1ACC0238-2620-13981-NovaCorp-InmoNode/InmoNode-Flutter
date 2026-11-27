@@ -4,13 +4,14 @@ import 'package:uuid/uuid.dart';
 import 'package:inmonode/core/network/api_response.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
-Future<void> uploadProjectImage(BuyerApi api, int projectId) async {
+/// Adds a JPG or PNG photo to the gallery of the project. Answers false when no file was chosen.
+Future<bool> uploadProjectImage(BuyerApi api, int projectId) async {
   final file = await openFile(
     acceptedTypeGroups: [
       const XTypeGroup(label: 'Fotografía', extensions: ['jpg', 'jpeg', 'png']),
     ],
   );
-  if (file == null) return;
+  if (file == null) return false;
   final bytes = await file.readAsBytes();
   if (bytes.isEmpty || bytes.length > 5242880) {
     throw const FormatException(
@@ -56,4 +57,5 @@ Future<void> uploadProjectImage(BuyerApi api, int projectId) async {
     client.close();
   }
   await api.post('projects/$projectId/images', metadata);
+  return true;
 }

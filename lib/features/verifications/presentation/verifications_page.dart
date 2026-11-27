@@ -22,7 +22,7 @@ class _VerificationsPageState extends State<VerificationsPage> {
     data = widget.api.get('verifications/pending?page=$page&limit=20');
   }
 
-  Future<void> decide(dynamic item, bool approve) async {
+  Future<bool> decide(dynamic item, bool approve) async {
     final reason = TextEditingController();
     try {
       final answer = await showDialog<bool>(
@@ -52,12 +52,13 @@ class _VerificationsPageState extends State<VerificationsPage> {
           ],
         ),
       );
-      if (answer != true) return;
+      if (answer != true) return false;
       await widget.api.post(
         'verifications/${item['evidenceId']}/${approve ? 'approve' : 'reject'}',
         {approve ? 'note' : 'reason': reason.text.trim()},
       );
       if (mounted) setState(reload);
+      return true;
     } finally {
       reason.dispose();
     }
@@ -113,10 +114,12 @@ class _VerificationsPageState extends State<VerificationsPage> {
                           if (item['late'] != true)
                             AsyncAction(
                               label: 'Aprobar',
+                              doneMessage: 'Comprobante aprobado. El lote queda reservado.',
                               action: () => decide(item, true),
                             ),
                           AsyncAction(
                             label: 'Rechazar',
+                            doneMessage: 'Comprobante rechazado. El comprador verá el motivo.',
                             action: () => decide(item, false),
                           ),
                         ],

@@ -19,6 +19,9 @@ class ReservationPage extends StatefulWidget {
 
 class _ReservationPageState extends State<ReservationPage> {
   int page = 1;
+
+  /// The co-owner saved in this visit: the contract only names it once issued.
+  Map<String, dynamic>? savedCoOwner;
   late Future<List<dynamic>> data;
   String get route => 'reservations/${widget.transactionId}';
   @override
@@ -40,9 +43,11 @@ class _ReservationPageState extends State<ReservationPage> {
     ]);
   }
 
-  Future<void> coOwner() async {
-    final name = TextEditingController();
-    final document = TextEditingController();
+  Future<bool> designateCoOwner(Map<String, dynamic>? current) async {
+    final name = TextEditingController(text: current?['fullName'] as String?);
+    final document = TextEditingController(
+      text: current?['documentNumber'] as String?,
+    );
     final key = GlobalKey<FormState>();
     try {
       final accepted = await showDialog<bool>(
@@ -89,13 +94,15 @@ class _ReservationPageState extends State<ReservationPage> {
           ],
         ),
       );
-      if (accepted != true) return;
-      await widget.api.post('$route/co-owner', {
+      if (accepted != true) return false;
+      final saved = await widget.api.post('$route/co-owner', {
         'fullName': name.text.trim(),
         'documentType': 'DNI',
         'documentNumber': document.text,
       });
+      savedCoOwner = saved as Map<String, dynamic>?;
       changed();
+      return true;
     } finally {
       name.dispose();
       document.dispose();
@@ -124,6 +131,9 @@ class _ReservationPageState extends State<ReservationPage> {
         }
         final payments = snapshot.data![0] as Map<String, dynamic>;
         final contract = snapshot.data![1] as Map<String, dynamic>;
+        final coOwner =
+            contract['coOwner'] as Map<String, dynamic>? ?? savedCoOwner;
+        final issued = contract['availability'] == 'ISSUED';
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
@@ -166,7 +176,7 @@ class _ReservationPageState extends State<ReservationPage> {
             if (['BLOCKED', 'REJECTED'].contains(payments['status']))
               TextButton(
                 onPressed: () async {
-                  await Navigator.push(
+                  final sent = await Navigator.push(
                     context,
                     MaterialPageRoute<bool>(
                       builder: (_) => VoucherUploadPage(
@@ -176,7 +186,11 @@ class _ReservationPageState extends State<ReservationPage> {
                       ),
                     ),
                   );
+                  if (sent != true) return;
                   changed();
+                  if (context.mounted) {
+                    showMessage(context, 'Comprobante enviado a verificación.');
+                  }
                 },
                 child: const Text('Adjuntar comprobante'),
               ),
@@ -202,9 +216,24 @@ class _ReservationPageState extends State<ReservationPage> {
               'IN_PREPARATION' => 'Contrato en elaboración',
               _ => 'Contrato aún no disponible',
             }),
-            if (contract['coOwner'] != null)
-              Text('Co-propietario: ${contract['coOwner']['fullName']}'),
-            AsyncAction(label: 'Designar co-propietario', action: coOwner),
+            if (coOwner != null)
+              Text(
+                'Co-propietario: ${coOwner['fullName']} (${coOwner['documentType']} ${coOwner['documentNumber']})',
+              ),
+            // After issuance the backend refuses changes: they need a legal addendum.
+            if (issued)
+              const Text(
+                'Para designar o cambiar al co-propietario después de la emisión, solicita una adenda en atención al cliente.',
+              )
+            else
+              AsyncAction(
+                label: coOwner == null
+                    ? 'Designar co-propietario'
+                    : 'Cambiar co-propietario',
+                doneMessage:
+                    'Co-propietario registrado. Figurará en el contrato.',
+                action: () => designateCoOwner(coOwner),
+              ),
             if (contract['downloadUrl'] != null)
               AsyncAction(
                 label: 'Leer contrato PDF',
@@ -225,6 +254,7 @@ class _ReservationPageState extends State<ReservationPage> {
                 contract['acknowledgedAt'] == null)
               AsyncAction(
                 label: 'Dar conformidad al contrato',
+                doneMessage: 'Conformidad registrada.',
                 action: () async {
                   final confirmed = await showDialog<bool>(
                     context: context,
@@ -245,11 +275,12 @@ class _ReservationPageState extends State<ReservationPage> {
                       ],
                     ),
                   );
-                  if (confirmed != true) return;
+                  if (confirmed != true) return false;
                   await widget.api.post(
                     'contracts/${contract['contractId']}/acknowledgment',
                   );
                   changed();
+                  return true;
                 },
               ),
             if (contract['acknowledgedAt'] != null)

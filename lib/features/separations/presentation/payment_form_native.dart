@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
 
+/// Stripe's Payment Sheet on Android. Closing the sheet is not an error; [confirmed] asks the backend how
+/// the charge went, since only the gateway's notification credits the installment.
 Widget paymentForm(String secret, Future<void> Function() confirmed) =>
     AsyncAction(
       label: 'Pagar con Stripe',
@@ -12,7 +14,16 @@ Widget paymentForm(String secret, Future<void> Function() confirmed) =>
             merchantDisplayName: 'InmoNode',
           ),
         );
-        await Stripe.instance.presentPaymentSheet();
+        try {
+          await Stripe.instance.presentPaymentSheet();
+        } on StripeException catch (e) {
+          if (e.error.code == FailureCode.Canceled) return false;
+          throw FormatException(
+            e.error.localizedMessage ??
+                'El pago no se completó. Inténtalo de nuevo.',
+          );
+        }
         await confirmed();
+        return true;
       },
     );

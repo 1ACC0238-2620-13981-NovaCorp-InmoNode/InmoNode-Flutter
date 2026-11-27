@@ -35,8 +35,9 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
     super.dispose();
   }
 
-  Future<void> upload() async {
-    if (!form.currentState!.validate()) return;
+  /// Uploads the file, registers its data and goes back with true.
+  Future<bool> upload() async {
+    if (!form.currentState!.validate()) return false;
     final selected = file;
     if (selected == null) {
       throw const FormatException('Selecciona el comprobante.');
@@ -87,6 +88,7 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
       'manuallyCorrected': true,
     });
     if (mounted) Navigator.pop(context, true);
+    return true;
   }
 
   @override

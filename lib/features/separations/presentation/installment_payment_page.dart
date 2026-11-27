@@ -84,7 +84,10 @@ class _InstallmentPaymentPageState extends State<InstallmentPaymentPage> {
               ),
             AsyncAction(
               label: 'Consultar confirmación del pago',
-              action: () => refresh(payment),
+              action: () async {
+                await refresh(payment);
+                return true;
+              },
             ),
           ],
         );

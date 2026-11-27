@@ -41,7 +41,7 @@ class QuotationActions extends StatelessWidget {
                 ],
               ),
             );
-            if (confirmed != true) return;
+            if (confirmed != true) return false;
             final result = await api.post(
               'lots/${quotation.lotId}/separation-requests',
               {'quotationId': quotation.id},
@@ -71,10 +71,12 @@ class QuotationActions extends StatelessWidget {
                 ),
               );
             }
+            return true;
           },
         ),
         AsyncAction(
           label: 'Descargar cronograma en PDF',
+          doneMessage: 'Cronograma guardado en PDF.',
           action: () => savePdf(
             api,
             'quotations/${quotation.id}/download',

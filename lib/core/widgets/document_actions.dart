@@ -15,7 +15,11 @@ Future<bool> savePdf(BuyerApi api, String path, String baseName) async {
   final bytes = await api.pdf(path);
   if (kIsWeb) {
     final name = '$baseName.pdf';
-    await XFile.fromData(bytes, mimeType: 'application/pdf', name: name).saveTo(name);
+    await XFile.fromData(
+      bytes,
+      mimeType: 'application/pdf',
+      name: name,
+    ).saveTo(name);
     return true;
   }
   final location = await FileSaver.instance.saveAs(
@@ -27,7 +31,8 @@ Future<bool> savePdf(BuyerApi api, String path, String baseName) async {
   return location != null;
 }
 
-Future<void> openDocument(String value) async {
+/// Opens a document link of the Web Services in the browser or the device's viewer.
+Future<bool> openDocument(String value) async {
   final uri = Uri.tryParse(value);
   if (uri == null || uri.scheme != 'https') {
     throw const FormatException('Enlace de documento inválido.');
@@ -35,6 +40,7 @@ Future<void> openDocument(String value) async {
   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
     throw const FormatException('No se pudo abrir el documento.');
   }
+  return true;
 }
 
 String actionError(Object error) => error is ApiException
@@ -43,10 +49,27 @@ String actionError(Object error) => error is ApiException
     ? error.message
     : 'No se pudo completar la operación. Inténtalo nuevamente.';
 
+/// Shows a short message at the bottom of the page.
+void showMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// A button that runs [action] once at a time and says how it went.
+///
+/// [action] answers whether it was done: false when the user closed a dialog or a file picker, so
+/// [doneMessage] only confirms a real change. Errors are shown instead.
 class AsyncAction extends StatefulWidget {
   final String label;
-  final Future<void> Function() action;
-  const AsyncAction({super.key, required this.label, required this.action});
+  final Future<bool> Function() action;
+  final String? doneMessage;
+  const AsyncAction({
+    super.key,
+    required this.label,
+    required this.action,
+    this.doneMessage,
+  });
   @override
   State<AsyncAction> createState() => _AsyncActionState();
 }
@@ -60,12 +83,13 @@ class _AsyncActionState extends State<AsyncAction> {
         : () async {
             setState(() => busy = true);
             try {
-              await widget.action();
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(actionError(e))));
+              final done = await widget.action();
+              final message = widget.doneMessage;
+              if (done && message != null && context.mounted) {
+                showMessage(context, message);
               }
+            } catch (e) {
+              if (context.mounted) showMessage(context, actionError(e));
             } finally {
               if (mounted) setState(() => busy = false);
             }

@@ -96,9 +96,11 @@ class _AdminCatalogPageState extends State<AdminCatalogPage> {
                   const SizedBox(height: 8),
                   _ProjectSummary(viewModel: viewModel, project: project),
                   if (getIt.isRegistered<BuyerApi>())
-                    AsyncAction(label: 'Agregar fotografía a la galería', action: () async {
-                      await uploadProjectImage(getIt<BuyerApi>(), project.id);
-                    }),
+                    AsyncAction(
+                      label: 'Agregar fotografía a la galería',
+                      doneMessage: 'Fotografía agregada a la galería del proyecto.',
+                      action: () => uploadProjectImage(getIt<BuyerApi>(), project.id),
+                    ),
                   const SizedBox(height: 32),
                   NewLotForm(key: ValueKey(project.id), viewModel: viewModel, project: project),
                   const SizedBox(height: 32),
