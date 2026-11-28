@@ -10,6 +10,7 @@ import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/features/separations/infrastructure/recent_separations.dart';
 import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
 import 'package:inmonode/features/separations/presentation/installment_payment_page.dart';
+import 'package:inmonode/features/separations/presentation/payment_progress_ring.dart';
 import 'package:inmonode/features/separations/presentation/reservation_page.dart';
 
 class BuyerAssetsPage extends StatefulWidget {
@@ -188,39 +189,43 @@ class _TotalsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final currency = total['currency'];
     final lots = total['lots'];
-    final progress = _number(total['progressPercentage'])?.toDouble() ?? 0;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Wrap(
+          spacing: 24,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(
-              lots == 1 ? 'Tu lote' : 'Tus $lots lotes',
-              style: Theme.of(context).textTheme.labelLarge,
+            PaymentProgressRing(
+              percentage: _number(total['progressPercentage']) ?? 0,
+              size: 96,
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 32,
-              runSpacing: 8,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _Figure(
-                  label: 'Invertido',
-                  value: BuyerLabels.money(total['invested'], currency),
+                Text(
+                  lots == 1 ? 'Tu lote' : 'Tus $lots lotes',
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
-                _Figure(
-                  label: 'Saldo pendiente',
-                  value: BuyerLabels.money(total['debt'], currency),
-                ),
-                _Figure(
-                  label: 'Avance',
-                  value: BuyerLabels.percent(total['progressPercentage']),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 32,
+                  runSpacing: 8,
+                  children: [
+                    _Figure(
+                      label: 'Invertido',
+                      value: BuyerLabels.money(total['invested'], currency),
+                    ),
+                    _Figure(
+                      label: 'Saldo pendiente',
+                      value: BuyerLabels.money(total['debt'], currency),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(value: (progress / 100).clamp(0, 1)),
           ],
         ),
       ),
@@ -275,9 +280,10 @@ class _StatementCard extends StatelessWidget {
               'Saldo ${BuyerLabels.money(item['balance'], currency)} · '
               'Avance ${BuyerLabels.percent(item['progressPercentage'])}',
             ),
-            if (item['fullyPaid'] == true)
-              const Text('Pagado en su totalidad.')
-            else if (next != null)
+            if (item['fullyPaid'] == true) ...[
+              const SizedBox(height: 4),
+              const SettledLabel(),
+            ] else if (next != null)
               Text(
                 'Próxima cuota: N.º ${next['number']} por '
                 '${BuyerLabels.money(next['amountDue'], currency)}, '
@@ -413,26 +419,63 @@ class _AccountStatementPageState extends State<AccountStatementPage> {
         final statement = snapshot.data as Map<String, dynamic>;
         final currency = statement['currency'];
         final installments = statement['installments'] as List<dynamic>;
+        final settled = statement['fullyPaid'] == true;
         return ReadingList(
           children: [
             Wrap(
               spacing: 32,
-              runSpacing: 8,
+              runSpacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _Figure(
-                  label: 'Pagado',
-                  value: BuyerLabels.money(statement['paidAmount'], currency),
+                PaymentProgressRing(
+                  percentage: settled
+                      ? 100
+                      : _number(statement['progressPercentage']) ?? 0,
                 ),
-                _Figure(
-                  label: 'Saldo pendiente',
-                  value: BuyerLabels.money(statement['balance'], currency),
-                ),
-                _Figure(
-                  label: 'Avance',
-                  value: BuyerLabels.percent(statement['progressPercentage']),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (settled) ...[
+                      const SettledLabel(),
+                      const SizedBox(height: 12),
+                    ],
+                    Wrap(
+                      spacing: 32,
+                      runSpacing: 8,
+                      children: [
+                        _Figure(
+                          label: 'Pagado',
+                          value: BuyerLabels.money(
+                            statement['paidAmount'],
+                            currency,
+                          ),
+                        ),
+                        _Figure(
+                          label: 'Saldo pendiente',
+                          value: BuyerLabels.money(
+                            statement['balance'],
+                            currency,
+                          ),
+                        ),
+                        _Figure(
+                          label: 'Total',
+                          value: BuyerLabels.money(
+                            statement['totalAmount'],
+                            currency,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),
+            if (settled) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Pagaste todas las cuotas: tu estado de cuenta está liquidado.',
+              ),
+            ],
             const SizedBox(height: 16),
             Card(
               margin: EdgeInsets.zero,
