@@ -14,13 +14,14 @@ class ReservationPage extends StatefulWidget {
   final BuyerApi api;
   final String transactionId;
 
-  /// Draws the issued contract for its reading before the agreement.
-  final ContractDrawer drawContract;
+  /// Draws the issued contract for its reading before the agreement; the one of the dependency container
+  /// when not given.
+  final ContractDrawer? drawContract;
   const ReservationPage({
     super.key,
     required this.api,
     required this.transactionId,
-    this.drawContract = drawContractPages,
+    this.drawContract,
   });
   @override
   State<ReservationPage> createState() => _ReservationPageState();
@@ -106,7 +107,12 @@ class _ReservationPageState extends State<ReservationPage> {
     if (url == null) {
       throw const FormatException('El contrato todavía no está disponible.');
     }
-    return widget.drawContract(url);
+    final draw =
+        widget.drawContract ??
+        (getIt.isRegistered<ContractDrawer>()
+            ? getIt<ContractDrawer>()
+            : drawContractPages);
+    return draw(url);
   }
 
   @override

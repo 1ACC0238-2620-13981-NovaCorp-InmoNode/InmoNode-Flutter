@@ -57,6 +57,7 @@ import 'package:inmonode/features/quotations/presentation/simulation_view_model.
 import 'package:inmonode/features/quotations/presentation/simulator_view_model.dart';
 import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/infrastructure/contract_pages.dart';
 
 final getIt = GetIt.instance;
 
@@ -74,6 +75,7 @@ void setupDependencies() {
 void _setupSeparations() {
   getIt.registerLazySingleton<BuyerApi>(() => BuyerApi(getIt<AuthorizedClient>()));
   getIt.registerLazySingleton<BuyerActivity>(BuyerActivity.new);
+  getIt.registerSingleton<ContractDrawer>(drawContractPages);
 }
 
 /// Contract queue of the finance back office (US-21, US-45).
