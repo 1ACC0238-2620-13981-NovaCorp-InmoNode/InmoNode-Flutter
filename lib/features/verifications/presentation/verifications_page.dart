@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/network/api_exception.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
 import 'package:inmonode/core/widgets/load_failure.dart';
 import 'package:inmonode/core/widgets/reading_list.dart';
@@ -39,16 +40,24 @@ class _VerificationsPageState extends State<VerificationsPage> {
     data = widget.api.get(pagePath);
   }
 
-  Future<bool> decide(dynamic item, bool approve) async {
+  Future<bool> decide(Map<String, dynamic> item, bool approve) async {
     final text = await showDialog<String>(
       context: context,
       builder: (_) => _DecisionDialog(approve: approve),
     );
     if (text == null) return false;
-    await widget.api.post(
-      'verifications/${item['evidenceId']}/${approve ? 'approve' : 'reject'}',
-      {approve ? 'note' : 'reason': text},
-    );
+    try {
+      await widget.api.post(
+        'verifications/${item['evidenceId']}/${approve ? 'approve' : 'reject'}',
+        {approve ? 'note' : 'reason': text},
+      );
+    } on ApiException catch (e) {
+      final refusal = decisionRefusal(item, e, approve: approve);
+      if (refusal == null) rethrow;
+      // The queue may have changed under this card: show it as it is now.
+      if (mounted) setState(reload);
+      throw FormatException(refusal);
+    }
     if (approve) widget.onApproved?.call();
     if (mounted) setState(reload);
     return true;
@@ -170,6 +179,45 @@ class _VerificationsPageState extends State<VerificationsPage> {
   );
 }
 
+/// Why the Web Services refused to decide on [item], in words finance can act on, or null for any other
+/// error. Their messages for these refusals are generic ("Violación de regla de negocio"); the reason is
+/// in `details`, in English.
+String? decisionRefusal(
+  Map<String, dynamic> item,
+  ApiException error, {
+  required bool approve,
+}) {
+  const rejectIt = 'Recházalo e indica el motivo al comprador.';
+  final details = error.details ?? '';
+  final currency = item['currency'];
+  final amount = num.tryParse('${item['amount']}');
+  final initial = num.tryParse('${item['initialAmount']}');
+  return switch (error.code) {
+    'PAYMENT_EVIDENCE_CONFLICT' =>
+      'Este comprobante ya fue decidido. La lista se actualizó.',
+    'PAYMENT_EVIDENCE_NOT_FOUND' =>
+      'Este comprobante ya no está en la bandeja. La lista se actualizó.',
+    'BUSINESS_RULE_VIOLATION' when !approve => null,
+    'BUSINESS_RULE_VIOLATION' when details.contains('is late') =>
+      'No se puede aprobar: el comprobante llegó fuera de plazo. $rejectIt',
+    'BUSINESS_RULE_VIOLATION'
+        when details.contains('not waiting for verification') =>
+      'Esta separación ya no espera verificación. La lista se actualizó.',
+    'BUSINESS_RULE_VIOLATION' when details.contains('down payment is in') =>
+      'No se puede aprobar: el comprobante está en otra moneda que la inicial. '
+          '$rejectIt',
+    'BUSINESS_RULE_VIOLATION'
+        when details.contains('less than the down payment') ||
+            (amount != null && initial != null && amount < initial) =>
+      'No se puede aprobar: el monto de ${BuyerLabels.money(item['amount'], currency)} '
+          'no cubre la inicial de ${BuyerLabels.money(item['initialAmount'], currency)}. '
+          '$rejectIt',
+    'BUSINESS_RULE_VIOLATION' =>
+      'No se puede aprobar este comprobante. Revisa sus datos o recházalo.',
+    _ => null,
+  };
+}
+
 /// One evidence of the queue: what was paid against what the reservation asks for.
 class _PendingCard extends StatelessWidget {
   final Map<String, dynamic> item;
@@ -218,7 +266,7 @@ class _PendingCard extends StatelessWidget {
             for (final line in details) Text(line),
             if (amount != null && initial != null && amount < initial)
               Text(
-                'El monto es menor que la inicial.',
+                'El monto es menor que la inicial: solo puede rechazarse.',
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             if (late)

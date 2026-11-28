@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:inmonode/core/network/api_exception.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/features/verifications/presentation/verifications_page.dart';
 
-http.Response json(Object? body) =>
-    http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+http.Response json(Object? body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
 
 void main() {
   testWidgets('a rejection asks for its reason, sends it and confirms it', (tester) async {
@@ -43,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lote A-02 · S/ 4,000.00'), findsOneWidget);
     expect(find.text('Inicial de la separación: S/ 4,500.00'), findsOneWidget);
-    expect(find.text('El monto es menor que la inicial.'), findsOneWidget);
+    expect(find.text('El monto es menor que la inicial: solo puede rechazarse.'), findsOneWidget);
 
     await tester.tap(find.text('Rechazar'));
     await tester.pumpAndSettle();
@@ -161,5 +162,93 @@ void main() {
 
     expect(approved, 1);
     expect(find.text('Comprobante aprobado. El lote queda reservado.'), findsOneWidget);
+  });
+
+  testWidgets('a voucher under the initial that cannot be approved says why', (tester) async {
+    var approved = 0;
+    var reads = 0;
+    final pending = [
+      {...withVoucher('https://files.test/voucher-1', DateTime.now().add(const Duration(minutes: 9))), 'amount': 4000},
+    ];
+    final api = BuyerApi(
+      MockClient((request) async {
+        if (request.method == 'POST') {
+          // As the Web Services answer it in Spanish: the reason is only in the details, in English.
+          return json({
+            'code': 'BUSINESS_RULE_VIOLATION',
+            'message': 'Violación de regla de negocio',
+            'details': 'the evidence amount 4000 is less than the down payment 4500 PEN',
+          }, 422);
+        }
+        reads++;
+        return json({'items': pending, 'totalCount': pending.length, 'page': 1, 'limit': 20});
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerificationsPage(api: api, onApproved: () => approved++),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aprobar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'No se puede aprobar: el monto de S/ 4,000.00 no cubre la inicial de S/ 4,500.00. '
+        'Recházalo e indica el motivo al comprador.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Violación de regla de negocio'), findsNothing);
+    expect(approved, 0);
+    expect(reads, 2);
+    expect(find.text('Lote A-03 · S/ 4,000.00'), findsOneWidget);
+  });
+
+  group('decisionRefusal', () {
+    final item = <String, dynamic>{'amount': 4500, 'initialAmount': 4500, 'currency': 'PEN'};
+    String? refusal(String code, String details, {bool approve = true}) => decisionRefusal(
+      item,
+      ApiException(statusCode: 422, code: code, message: 'Violación de regla de negocio', details: details),
+      approve: approve,
+    );
+
+    test('names each reason the Web Services give to refuse an approval', () {
+      expect(
+        refusal('BUSINESS_RULE_VIOLATION', 'the evidence is late: it arrived after the reservation stopped holding '
+            'its lot; reject it'),
+        'No se puede aprobar: el comprobante llegó fuera de plazo. Recházalo e indica el motivo al comprador.',
+      );
+      expect(
+        refusal('BUSINESS_RULE_VIOLATION', 'the reservation is VERIFIED, not waiting for verification'),
+        'Esta separación ya no espera verificación. La lista se actualizó.',
+      );
+      expect(
+        refusal('BUSINESS_RULE_VIOLATION', 'the evidence is in USD but the down payment is in PEN'),
+        'No se puede aprobar: el comprobante está en otra moneda que la inicial. '
+        'Recházalo e indica el motivo al comprador.',
+      );
+      expect(
+        refusal('BUSINESS_RULE_VIOLATION', 'a rule this version does not know'),
+        'No se puede aprobar este comprobante. Revisa sus datos o recházalo.',
+      );
+    });
+
+    test('says a voucher decided elsewhere is gone, and leaves other errors as they are', () {
+      expect(
+        refusal('PAYMENT_EVIDENCE_CONFLICT', 'payment evidence 7 is already APPROVED', approve: false),
+        'Este comprobante ya fue decidido. La lista se actualizó.',
+      );
+      expect(
+        refusal('PAYMENT_EVIDENCE_NOT_FOUND', 'payment evidence 7'),
+        'Este comprobante ya no está en la bandeja. La lista se actualizó.',
+      );
+      expect(refusal('BUSINESS_RULE_VIOLATION', 'anything', approve: false), isNull);
+      expect(refusal('INTERNAL_ERROR', 'boom'), isNull);
+    });
   });
 }
