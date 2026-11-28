@@ -115,6 +115,7 @@ class QuotationActions extends StatelessWidget {
       children: [
         AsyncAction(
           label: 'Separar lote',
+          primary: true,
           action: () => separate(context, api),
         ),
         AsyncAction(

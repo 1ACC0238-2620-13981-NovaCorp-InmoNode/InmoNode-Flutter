@@ -52,7 +52,7 @@ void main() {
   }
 
   Future<void> confirmSeparation(WidgetTester tester) async {
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Separar lote'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Separar lote'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Confirmar separación'));
     await tester.pumpAndSettle();
@@ -61,7 +61,7 @@ void main() {
   testWidgets('the simulation closes with "Separar lote" and the schedule in PDF (US-19, Scenario 4)', (tester) async {
     await openSimulation(tester);
 
-    expect(find.widgetWithText(OutlinedButton, 'Separar lote'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Separar lote'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Descargar cronograma en PDF'), findsOneWidget);
   });
 
@@ -79,7 +79,7 @@ void main() {
       ..on('GET', 'reservations/$transactionId/contract', {'availability': 'NOT_AVAILABLE'});
     await openSimulation(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Separar lote'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Separar lote'));
     await tester.pumpAndSettle();
     expect(find.textContaining('quedará bloqueado a tu nombre por 1 hora'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Confirmar separación'));

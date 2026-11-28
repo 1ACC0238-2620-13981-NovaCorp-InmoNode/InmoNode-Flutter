@@ -73,16 +73,19 @@ void showMessage(BuildContext context, String message) {
 /// A button that runs [action] once at a time and says how it went.
 ///
 /// [action] answers whether it was done: false when the user closed a dialog or a file picker, so
-/// [doneMessage] only confirms a real change. Errors are shown instead.
+/// [doneMessage] only confirms a real change. Errors are shown instead. The [primary] action of a group is
+/// filled; the others are outlined.
 class AsyncAction extends StatefulWidget {
   final String label;
   final Future<bool> Function() action;
   final String? doneMessage;
+  final bool primary;
   const AsyncAction({
     super.key,
     required this.label,
     required this.action,
     this.doneMessage,
+    this.primary = false,
   });
   @override
   State<AsyncAction> createState() => _AsyncActionState();
@@ -91,23 +94,26 @@ class AsyncAction extends StatefulWidget {
 class _AsyncActionState extends State<AsyncAction> {
   bool busy = false;
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    onPressed: busy
-        ? null
-        : () async {
-            setState(() => busy = true);
-            try {
-              final done = await widget.action();
-              final message = widget.doneMessage;
-              if (done && message != null && context.mounted) {
-                showMessage(context, message);
-              }
-            } catch (e) {
-              if (context.mounted) showMessage(context, actionError(e));
-            } finally {
-              if (mounted) setState(() => busy = false);
-            }
-          },
-    child: Text(busy ? 'Procesando…' : widget.label),
-  );
+  Widget build(BuildContext context) {
+    final child = Text(busy ? 'Procesando…' : widget.label);
+    final onPressed = busy ? null : run;
+    return widget.primary
+        ? FilledButton(onPressed: onPressed, child: child)
+        : OutlinedButton(onPressed: onPressed, child: child);
+  }
+
+  Future<void> run() async {
+    setState(() => busy = true);
+    try {
+      final done = await widget.action();
+      final message = widget.doneMessage;
+      if (done && message != null && mounted) {
+        showMessage(context, message);
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, actionError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 }
