@@ -11,9 +11,17 @@ const projectImageTypes = XTypeGroup(
   uniformTypeIdentifiers: ['public.jpeg', 'public.png'],
 );
 
-/// Adds a JPG or PNG photo to the gallery of the project. Answers false when no file was chosen.
-Future<bool> uploadProjectImage(BuyerApi api, int projectId) async {
-  final file = await openFile(acceptedTypeGroups: [projectImageTypes]);
+Future<XFile?> pickProjectImage() =>
+    openFile(acceptedTypeGroups: [projectImageTypes]);
+
+/// Adds a JPG or PNG photo to the gallery of the project (US-57, Scenario 1). Answers false when no file was
+/// chosen. The bytes decide the format, whatever the file is called.
+Future<bool> uploadProjectImage(
+  BuyerApi api,
+  int projectId, {
+  Future<XFile?> Function()? pickFile,
+}) async {
+  final file = await (pickFile ?? pickProjectImage)();
   if (file == null) return false;
   final bytes = await file.readAsBytes();
   if (bytes.isEmpty || bytes.length > 5242880) {
