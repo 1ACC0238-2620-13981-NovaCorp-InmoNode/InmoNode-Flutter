@@ -9,6 +9,8 @@ import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/features/separations/infrastructure/recent_separations.dart';
 import 'package:inmonode/features/separations/presentation/reservation_page.dart';
+import 'package:inmonode/features/separations/presentation/buyer_profile_form.dart';
+import 'package:inmonode/features/separations/presentation/separation_request_page.dart';
 
 /// The actions that close a simulation (US-19, Scenario 4): "Separar lote" and the schedule in PDF (US-18).
 class QuotationActions extends StatelessWidget {
@@ -16,29 +18,21 @@ class QuotationActions extends StatelessWidget {
   const QuotationActions({super.key, required this.quotation});
 
   Future<bool> separate(BuildContext context, BuyerApi api) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Separar lote'),
-        content: Text(
-          'Solicitar la separación del lote ${quotation.lotCode} con una inicial de '
-          '${Formats.money(quotation.initialPayment, currency: quotation.currency)}. '
-          'Si sigue disponible, quedará bloqueado a tu nombre por 1 hora para que '
-          'adjuntes el comprobante de la inicial.',
+    // The buyer's data come first: asked for on the first separation, filled in on the next ones (US-19,
+    // Scenario 3).
+    final profile = await loadBuyerProfile(api);
+    if (!context.mounted) return false;
+    final confirmed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SeparationRequestPage(
+          api: api,
+          quotation: quotation,
+          profile: profile,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmar separación'),
-          ),
-        ],
       ),
     );
-    if (confirmed != true) return false;
+    if (confirmed != true || !context.mounted) return false;
     final Map<String, dynamic> result;
     try {
       result = await api.post('lots/${quotation.lotId}/separation-requests', {
@@ -148,6 +142,9 @@ String? separationRefusal(ApiException error, String lotCode) =>
       'QUOTATION_NOT_FOUND' =>
         'Esta simulación ya no es válida. Vuelve a simular el financiamiento '
             'para separar el lote.',
+      'BUYER_PROFILE_REQUIRED' =>
+        'Registra tus datos de comprador y la foto de tu documento para '
+            'separar el lote.',
       'BUSINESS_RULE_VIOLATION' =>
         (error.details ?? '').contains('expired')
             ? 'Esta simulación venció. Vuelve a simular el financiamiento '

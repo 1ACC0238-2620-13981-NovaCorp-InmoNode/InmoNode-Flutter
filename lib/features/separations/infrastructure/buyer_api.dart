@@ -34,6 +34,18 @@ class BuyerApi {
     return response.bodyBytes.isEmpty ? null : response.json;
   }
 
+  Future<dynamic> put(String path, Map<String, dynamic> body) async {
+    final response = await guardRequest(
+      client.put(
+        Uri.parse('${ApiConstants.baseUrl}/$path'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ),
+    );
+    if (!response.isSuccessful) throw response.error;
+    return response.bodyBytes.isEmpty ? null : response.json;
+  }
+
   Future<Uint8List> pdf(String path) async {
     final response = await guardRequest(
       client.get(Uri.parse('${ApiConstants.baseUrl}/$path')),

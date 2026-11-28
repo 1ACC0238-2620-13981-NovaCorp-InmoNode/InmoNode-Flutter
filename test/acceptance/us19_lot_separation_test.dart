@@ -18,6 +18,15 @@ import './step/the_separation_asks_for_the_voucher_of_the_down_payment.dart';
 import './step/another_buyer_separates_the_lot_first.dart';
 import './step/the_buyer_is_told.dart';
 import './step/the_buyer_goes_back_to_the_project_where_the_lot_reads.dart';
+import './step/the_buyer_asks_to_separate_the_lot.dart';
+import './step/the_separation_asks_for_the_document_the_full_name_the_phone_and_a_photo_of_the_document.dart';
+import './step/the_buyer_confirms_the_separation.dart';
+import './step/the_lot_is_still_available.dart';
+import './step/the_buyer_enters_the_dni_the_name_and_the_phone.dart';
+import './step/the_buyer_attaches_the_photo_of_the_document.dart';
+import './step/the_buyer_data_are_registered_as_the_dni_the_name_and_the_phone.dart';
+import './step/the_buyer_registered_the_dni_the_name_and_the_phone_on_an_earlier_separation.dart';
+import './step/the_separation_shows_the_dni_the_name_and_the_phone.dart';
 
 void main() {
   setUpAll(() async {
@@ -100,6 +109,61 @@ void main() {
       } finally {
         await afterEach(
           '''Lot taken by concurrency''',
+          success,
+        );
+      }
+    });
+    testWidgets('''Buyer data on the first separation''', (tester) async {
+      var success = true;
+      try {
+        await beforeEach('''Buyer data on the first separation''');
+        await bddSetUp(tester);
+        await theBuyerAsksToSeparateTheLot(tester);
+        await theSeparationAsksForTheDocumentTheFullNameThePhoneAndAPhotoOfTheDocument(
+            tester);
+        await theBuyerConfirmsTheSeparation(tester);
+        await theBuyerIsTold(tester, 'Ingresa los 8 dígitos de tu DNI.');
+        await theLotIsStillAvailable(tester, 'N-01');
+        await theBuyerEntersTheDniTheNameAndThePhone(
+            tester, '45678912', 'Ana Quispe', '987654321');
+        await theBuyerConfirmsTheSeparation(tester);
+        await theBuyerIsTold(
+            tester, 'Adjunta una foto de tu documento de identidad.');
+        await theLotIsStillAvailable(tester, 'N-01');
+        await theBuyerAttachesThePhotoOfTheDocument(tester, 'dni.png');
+        await theBuyerConfirmsTheSeparation(tester);
+        await theLotIsBlockedForTheBuyerForHour(tester, 'N-01', 1);
+        await theBuyerDataAreRegisteredAsTheDniTheNameAndThePhone(
+            tester, '45678912', 'Ana Quispe', '987654321');
+      } catch (_) {
+        success = false;
+        rethrow;
+      } finally {
+        await afterEach(
+          '''Buyer data on the first separation''',
+          success,
+        );
+      }
+    });
+    testWidgets('''Buyer data filled in on the next separations''',
+        (tester) async {
+      var success = true;
+      try {
+        await beforeEach('''Buyer data filled in on the next separations''');
+        await bddSetUp(tester);
+        await theBuyerRegisteredTheDniTheNameAndThePhoneOnAnEarlierSeparation(
+            tester, '45678912', 'Ana Quispe', '987654321');
+        await theBuyerAsksToSeparateTheLot(tester);
+        await theSeparationShowsTheDniTheNameAndThePhone(
+            tester, '45678912', 'Ana Quispe', '987654321');
+        await theBuyerConfirmsTheSeparation(tester);
+        await theLotIsBlockedForTheBuyerForHour(tester, 'N-01', 1);
+      } catch (_) {
+        success = false;
+        rethrow;
+      } finally {
+        await afterEach(
+          '''Buyer data filled in on the next separations''',
           success,
         );
       }

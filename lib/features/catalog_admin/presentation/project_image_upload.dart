@@ -1,5 +1,6 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:uuid/uuid.dart';
+import 'package:inmonode/core/files/photo_file.dart';
 import 'package:inmonode/core/network/storage_upload.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
@@ -24,28 +25,18 @@ Future<bool> uploadProjectImage(
   final file = await (pickFile ?? pickProjectImage)();
   if (file == null) return false;
   final bytes = await file.readAsBytes();
-  if (bytes.isEmpty || bytes.length > 5242880) {
+  if (bytes.isEmpty || bytes.length > maxPhotoBytes) {
     throw const FormatException(
       'La fotografía debe pesar entre 1 byte y 5 MB.',
     );
   }
-  final png =
-      bytes.length >= 8 &&
-      bytes[0] == 137 &&
-      bytes[1] == 80 &&
-      bytes[2] == 78 &&
-      bytes[3] == 71;
-  final jpeg =
-      bytes.length >= 3 &&
-      bytes[0] == 255 &&
-      bytes[1] == 216 &&
-      bytes[2] == 255;
-  if (!png && !jpeg) {
+  final contentType = photoContentType(bytes);
+  if (contentType == null) {
     throw const FormatException('Selecciona una imagen JPG o PNG válida.');
   }
   final metadata = {
     'imageId': const Uuid().v4(),
-    'contentType': png ? 'image/png' : 'image/jpeg',
+    'contentType': contentType,
     'sizeBytes': bytes.length,
   };
   final signed = await api.post(

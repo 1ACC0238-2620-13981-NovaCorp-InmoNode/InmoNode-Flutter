@@ -23,6 +23,10 @@ class InMemoryBuyerServices {
   final InMemoryQuotations quotations;
   final List<StoredSeparation> separations = [];
 
+  /// The buyer's document, name, phone and photo of the document, once a separation registered them (US-19,
+  /// Scenario 3); null before the first one.
+  Map<String, dynamic>? profile;
+
   /// The files the app sent to the file repository, by path.
   final Map<String, http.Request> files = {};
 
@@ -92,6 +96,17 @@ class InMemoryBuyerServices {
     return separation;
   }
 
+  /// The data an earlier separation registered, with the photo of the document already in the file repository.
+  void registerProfile({required String document, required String name, required String phone}) {
+    profile = {
+      'documentType': document.length == 11 ? 'RUC' : 'DNI',
+      'documentNumber': document,
+      'fullName': name,
+      'phone': phone,
+      'identityDocument': _photoOf({'documentId': 'earlier-photo', 'contentType': 'image/jpeg', 'sizeBytes': 2048}),
+    };
+  }
+
   StoredSeparation? _byTransaction(String transactionId) =>
       separations.where((separation) => separation.transactionId == transactionId).firstOrNull;
 
@@ -99,6 +114,14 @@ class InMemoryBuyerServices {
     final path = request.url.path.replaceFirst(RegExp(r'^.*/api/v1/'), '');
     final body = request.body.isEmpty ? null : jsonDecode(request.body) as Map<String, dynamic>;
     return switch ((request.method, path.split('/'))) {
+      ('GET', ['buyer-profile']) =>
+        profile == null ? _error(404, 'BUYER_PROFILE_NOT_FOUND', 'Recurso no encontrado') : _json(profile),
+      ('POST', ['buyer-profile', 'identity-document', 'upload-url']) => _json({
+        'uploadUrl': 'https://$fileHost/buyer-profiles/${body!['documentId']}?signature=acceptance',
+        'objectKey': 'buyer-profiles/${body['documentId']}',
+        'headers': {'Content-Type': body['contentType']},
+      }),
+      ('PUT', ['buyer-profile']) => _saveProfile(body!),
       ('POST', ['lots', final lotId, 'separation-requests']) => _requestSeparation(int.parse(lotId), body!),
       ('GET', ['reservations', final transactionId, 'payment-evidences']) => _withSeparation(transactionId, _payments),
       ('GET', ['reservations', final transactionId, 'contract']) => _withSeparation(transactionId, _contract),
@@ -138,6 +161,14 @@ class InMemoryBuyerServices {
         'quotation ${quotation.id} expired at ${quotation.validUntil.toIso8601String()}; simulate the financing again',
       );
     }
+    if (profile == null) {
+      return _error(
+        422,
+        'BUYER_PROFILE_REQUIRED',
+        'Antes de separar tu primer lote, registra tu documento, nombre completo, teléfono y una foto de tu '
+            'documento de identidad',
+      );
+    }
     if (lot.status != LotStatus.available) {
       return _error(
         409,
@@ -160,6 +191,32 @@ class InMemoryBuyerServices {
       'lockExpiresAt': separation.lockExpiresAt.toIso8601String(),
     }, 201);
   }
+
+  /// `PUT /buyer-profile` (US-19, Scenario 3): the first time the photo is required, and it must be in the file
+  /// repository; later, a profile without a photo keeps the registered one.
+  http.Response _saveProfile(Map<String, dynamic> body) {
+    final photo = body['identityDocument'] as Map<String, dynamic>?;
+    if (photo == null && profile == null) {
+      return _error(400, 'VALIDATION_ERROR', 'La solicitud no es válida', 'identityDocument: the photo is required');
+    }
+    if (photo != null && files['/buyer-profiles/${photo['documentId']}']?.bodyBytes.length != photo['sizeBytes']) {
+      return _error(400, 'IDENTITY_DOCUMENT_FILE_NOT_UPLOADED', 'La foto no está en el repositorio de archivos');
+    }
+    profile = {
+      'documentType': body['documentType'],
+      'documentNumber': body['documentNumber'],
+      'fullName': body['fullName'],
+      'phone': body['phone'],
+      'identityDocument': photo == null ? profile!['identityDocument'] : _photoOf(photo),
+    };
+    return _json(profile);
+  }
+
+  static Map<String, dynamic> _photoOf(Map<String, dynamic> photo) => {
+    ...photo,
+    'url': 'https://$fileHost/buyer-profiles/${photo['documentId']}?signature=acceptance',
+    'urlExpiresAt': DateTime.now().toUtc().add(const Duration(minutes: 10)).toIso8601String(),
+  };
 
   http.Response _payments(StoredSeparation separation) => _json({
     'transactionId': separation.transactionId,

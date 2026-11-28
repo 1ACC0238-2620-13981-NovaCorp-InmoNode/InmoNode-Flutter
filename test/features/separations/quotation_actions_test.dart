@@ -25,13 +25,18 @@ void main() {
   late FakeBuyerBackend backend;
 
   setUp(() {
-    backend = FakeBuyerBackend();
+    // A buyer whose data an earlier separation registered: the separation page comes filled in (US-19, Scenario 3).
+    backend = FakeBuyerBackend()..on('GET', 'buyer-profile', registeredBuyerProfile);
     getIt.registerSingleton<BuyerApi>(backend.api);
   });
   tearDown(() => getIt.reset());
 
-  /// The end of a simulation, opened over a project page so that "Elegir otro lote" has somewhere to go back.
+  /// The end of a simulation, opened over a project page so that "Elegir otro lote" has somewhere to go back. The
+  /// window is tall enough for the whole separation page.
   Future<void> openSimulation(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(

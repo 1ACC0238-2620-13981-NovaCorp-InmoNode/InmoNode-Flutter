@@ -44,3 +44,18 @@ class FakeBuyerBackend {
     return handler(request);
   }
 }
+
+/// The data the buyer registered on an earlier separation, as `GET /buyer-profile` answers them (US-19, Scenario 3).
+const registeredBuyerProfile = {
+  'documentType': 'DNI',
+  'documentNumber': '45678912',
+  'fullName': 'Ana Quispe',
+  'phone': '987654321',
+  'identityDocument': {
+    'documentId': '0b7c8d9e-1f20-4a3b-8c4d-5e6f7a8b9c0d',
+    'contentType': 'image/jpeg',
+    'sizeBytes': 2048,
+    'url': 'https://files.inmonode.test/buyer-profiles/7/0b7c8d9e.jpg?signature=test',
+    'urlExpiresAt': '2026-11-28T16:10:00Z',
+  },
+};
