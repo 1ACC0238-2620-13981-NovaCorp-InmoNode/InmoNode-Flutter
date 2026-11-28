@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/features/separations/presentation/buyer_assets_page.dart';
+import 'package:inmonode/features/separations/presentation/buyer_profile_page.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/features/verifications/presentation/verifications_page.dart';
 import 'package:inmonode/features/contracts/application/contract_queue_activity.dart';
@@ -31,12 +32,14 @@ class RoleHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ShellSection(
+    ShellSection profileWith({List<Widget> actions = const []}) => ShellSection(
       label: 'Perfil',
       icon: Icons.person_outline,
       selectedIcon: Icons.person,
-      builder: (_) => ProfilePage(viewModel: sessionViewModel),
+      builder: (_) =>
+          ProfilePage(viewModel: sessionViewModel, actions: actions),
     );
+    final profile = profileWith();
 
     return switch (role) {
       UserRole.buyer => RoleShell(
@@ -61,8 +64,8 @@ class RoleHomePage extends StatelessWidget {
             selectedIcon: Icons.receipt_long,
             builder: (_) => BuyerAssetsPage(api: getIt<BuyerApi>()),
           ),
-          // The profile closes the navigation of every role.
-          profile,
+          // The profile closes the navigation of every role; a buyer corrects their data there (US-19).
+          profileWith(actions: const [BuyerDataButton()]),
         ],
       ),
       UserRole.catalogAdmin => RoleShell(
