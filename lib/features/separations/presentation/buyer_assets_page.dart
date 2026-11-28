@@ -25,6 +25,9 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
   late Future<List<RecentSeparation>> recent;
   late Future<dynamic> data;
 
+  /// The transaction of the lot whose figures replace the portfolio's (US-27, Scenario 2); null for all.
+  String? selectedLot;
+
   Future<List<RecentSeparation>> loadRecent() =>
       getIt.isRegistered<SessionViewModel>() &&
           getIt<SessionViewModel>().session != null
@@ -82,6 +85,11 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
         }
         final value = snapshot.data as Map<String, dynamic>;
         final statements = value['statements'] as List<dynamic>;
+        // A lot that left the list after a reload shows the whole portfolio again.
+        final selected = statements.firstWhere(
+          (item) => item['transactionId'] == selectedLot,
+          orElse: () => null,
+        ) as Map<String, dynamic>?;
         return ReadingList(
           children: [
             FutureBuilder<List<RecentSeparation>>(
@@ -100,21 +108,43 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
                 ],
               ),
             ),
-            for (final total in value['totals'] as List<dynamic>) ...[
-              _TotalsCard(total: total as Map<String, dynamic>),
+            if (selected == null)
+              for (final total in value['totals'] as List<dynamic>) ...[
+                _TotalsCard(total: total as Map<String, dynamic>),
+                const SizedBox(height: 16),
+              ]
+            else ...[
+              _LotFiguresCard(
+                item: selected,
+                onShowAll: () => setState(() => selectedLot = null),
+              ),
               const SizedBox(height: 16),
             ],
             if (statements.isEmpty)
               const Text(
                 'Aún no tienes estados de cuenta. Aparecerán cuando se emita el contrato de tu lote.',
+              )
+            else if (selected == null && statements.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Toca un lote para ver solo sus cifras.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
-            for (final item in statements) ...[
-              _StatementCard(
-                api: widget.api,
-                item: item as Map<String, dynamic>,
-              ),
-              const SizedBox(height: 12),
-            ],
+            for (final item in statements)
+              if (selected == null || item == selected) ...[
+                _StatementCard(
+                  api: widget.api,
+                  item: item as Map<String, dynamic>,
+                  onSelected: selected == null && statements.length > 1
+                      ? () => setState(
+                          () => selectedLot = item['transactionId'] as String,
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 12),
+              ],
           ],
         );
       },
@@ -251,11 +281,87 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// The account statement of one lot, with its next installment and its documents.
+/// The figures of one lot in place of the portfolio's (US-27, Scenario 2).
+class _LotFiguresCard extends StatelessWidget {
+  final Map<String, dynamic> item;
+  final VoidCallback onShowAll;
+  const _LotFiguresCard({required this.item, required this.onShowAll});
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = item['currency'];
+    final settled = item['fullyPaid'] == true;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 24,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                PaymentProgressRing(
+                  percentage: settled
+                      ? 100
+                      : _number(item['progressPercentage']) ?? 0,
+                  size: 96,
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Solo el lote ${item['lotCode']} de ${item['projectName']}',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 32,
+                      runSpacing: 8,
+                      children: [
+                        _Figure(
+                          label: 'Invertido',
+                          value: BuyerLabels.money(
+                            item['paidAmount'],
+                            currency,
+                          ),
+                        ),
+                        _Figure(
+                          label: 'Saldo pendiente',
+                          value: BuyerLabels.money(item['balance'], currency),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: onShowAll,
+              icon: const Icon(Icons.close),
+              label: const Text('Ver todos mis lotes'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The account statement of one lot, with its next installment and its documents. While the portfolio shows
+/// every lot, tapping it shows only that lot's figures.
 class _StatementCard extends StatelessWidget {
   final BuyerApi api;
   final Map<String, dynamic> item;
-  const _StatementCard({required this.api, required this.item});
+  final VoidCallback? onSelected;
+  const _StatementCard({
+    required this.api,
+    required this.item,
+    this.onSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -266,83 +372,87 @@ class _StatementCard extends StatelessWidget {
     final transactionId = item['transactionId'] as String;
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${item['projectName']} · Lote ${item['lotCode']}',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Saldo ${BuyerLabels.money(item['balance'], currency)} · '
-              'Avance ${BuyerLabels.percent(item['progressPercentage'])}',
-            ),
-            if (item['fullyPaid'] == true) ...[
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onSelected,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${item['projectName']} · Lote ${item['lotCode']}',
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 4),
-              const SettledLabel(),
-            ] else if (next != null)
               Text(
-                'Próxima cuota: N.º ${next['number']} por '
-                '${BuyerLabels.money(next['amountDue'], currency)}, '
-                'vence el ${BuyerLabels.date(next['dueDate'])}',
+                'Saldo ${BuyerLabels.money(item['balance'], currency)} · '
+                'Avance ${BuyerLabels.percent(item['progressPercentage'])}',
               ),
-            if (overdue > 0)
-              Text(
-                overdue == 1
-                    ? 'Tienes 1 cuota vencida.'
-                    : 'Tienes $overdue cuotas vencidas.',
-                style: TextStyle(color: theme.colorScheme.error),
-              )
-            else if (item['dueSoon'] == true)
-              Text(
-                'Tu próxima cuota vence pronto.',
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => ReservationPage(
-                        api: api,
-                        transactionId: transactionId,
+              if (item['fullyPaid'] == true) ...[
+                const SizedBox(height: 4),
+                const SettledLabel(),
+              ] else if (next != null)
+                Text(
+                  'Próxima cuota: N.º ${next['number']} por '
+                  '${BuyerLabels.money(next['amountDue'], currency)}, '
+                  'vence el ${BuyerLabels.date(next['dueDate'])}',
+                ),
+              if (overdue > 0)
+                Text(
+                  overdue == 1
+                      ? 'Tienes 1 cuota vencida.'
+                      : 'Tienes $overdue cuotas vencidas.',
+                  style: TextStyle(color: theme.colorScheme.error),
+                )
+              else if (item['dueSoon'] == true)
+                Text(
+                  'Tu próxima cuota vence pronto.',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => ReservationPage(
+                          api: api,
+                          transactionId: transactionId,
+                        ),
                       ),
                     ),
+                    child: const Text('Contrato y comprobantes'),
                   ),
-                  child: const Text('Contrato y comprobantes'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => AccountStatementPage(
-                        api: api,
-                        transactionId: transactionId,
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => AccountStatementPage(
+                          api: api,
+                          transactionId: transactionId,
+                        ),
                       ),
                     ),
+                    child: const Text('Ver cuotas'),
                   ),
-                  child: const Text('Ver cuotas'),
-                ),
-                if (item['fullyPaid'] == true)
-                  AsyncAction(
-                    label: 'Certificado de no adeudo',
-                    doneMessage: 'Certificado guardado en PDF.',
-                    action: () => savePdf(
-                      api,
-                      'account-statements/${item['id']}/no-debt-certificate',
-                      'certificado-${item['id']}',
+                  if (item['fullyPaid'] == true)
+                    AsyncAction(
+                      label: 'Certificado de no adeudo',
+                      doneMessage: 'Certificado guardado en PDF.',
+                      action: () => savePdf(
+                        api,
+                        'account-statements/${item['id']}/no-debt-certificate',
+                        'certificado-${item['id']}',
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
