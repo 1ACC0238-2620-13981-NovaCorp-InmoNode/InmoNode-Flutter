@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
@@ -44,6 +45,10 @@ class _InstallmentPaymentPageState extends State<InstallmentPaymentPage> {
     }) as Map<String, dynamic>;
     if (result['publishableKey'] != null) {
       Stripe.publishableKey = result['publishableKey'] as String;
+      // The scheme of the Payment Sheet's returnURL on iOS (payment_form_native.dart).
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        Stripe.urlScheme = 'inmonode';
+      }
       await Stripe.instance.applySettings();
     }
     return result;
