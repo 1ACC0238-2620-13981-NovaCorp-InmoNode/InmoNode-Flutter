@@ -11,6 +11,7 @@ import 'package:inmonode/core/formatting/formats.dart';
 import 'package:inmonode/core/widgets/message_banner.dart';
 import 'package:inmonode/features/catalog/domain/financing_rules.dart';
 import 'package:inmonode/features/catalog/domain/lot.dart';
+import 'package:inmonode/features/catalog/domain/lot_filter.dart';
 import 'package:inmonode/features/catalog/domain/project.dart';
 import 'package:inmonode/features/catalog/domain/project_summary.dart';
 import 'package:inmonode/features/catalog/presentation/catalog_labels.dart';
@@ -69,18 +70,18 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
     if (mounted) widget.viewModel.load(widget.summary.id);
   }
 
+  // The filters read amounts as the buyer types them (`45,000`).
   double? maxPrice;
   double? minArea;
+  double? maxArea;
   LotStatus? status;
 
-  /// The lots the map and the list show; the filters read amounts as the buyer types them (`45,000`).
-  List<Lot> _filtered(List<Lot> lots) => [
-    for (final lot in lots)
-      if ((maxPrice == null || lot.price <= maxPrice!) &&
-          (minArea == null || lot.area >= minArea!) &&
-          (status == null || lot.status == status))
-        lot,
-  ];
+  LotFilter get filter => LotFilter(
+    maxPrice: maxPrice,
+    minArea: minArea,
+    maxArea: maxArea,
+    status: status,
+  );
 
   void _showLot(Project project, Lot lot) {
     showDialog<void>(
@@ -120,7 +121,8 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
         builder: (context, child) {
           final viewModel = widget.viewModel;
           final project = viewModel.project;
-          final lots = _filtered(viewModel.lots);
+          final filter = this.filter;
+          final lots = filter.apply(viewModel.lots);
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -253,7 +255,8 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                             width: 200,
                             child: TextField(
                               decoration: const InputDecoration(
-                                labelText: 'Área mínima (m²)',
+                                labelText: 'Área desde (m²)',
+                                hintText: '120',
                               ),
                               keyboardType:
                                   const TextInputType.numberWithOptions(
@@ -261,6 +264,25 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                                   ),
                               onChanged: (v) => setState(
                                 () => minArea = Formats.parseAmount(v),
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 200,
+                            child: TextField(
+                              decoration: InputDecoration(
+                                labelText: 'Área hasta (m²)',
+                                hintText: '150',
+                                errorText: filter.hasInvertedArea
+                                    ? 'No puede ser menor que el área desde.'
+                                    : null,
+                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              onChanged: (v) => setState(
+                                () => maxArea = Formats.parseAmount(v),
                               ),
                             ),
                           ),
@@ -292,13 +314,16 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                       ),
                       const SizedBox(height: 12),
                       LotMap(
-                        lots: lots,
+                        lots: viewModel.lots,
+                        matching: filter.isActive ? lots.toSet() : null,
                         onSelected: (lot) => _showLot(project, lot),
                       ),
                       if (lots.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 12),
-                          child: Text('Ningún lote coincide con los filtros.'),
+                          child: MessageBanner.info(
+                            'No hay lotes en stock con estas características. Cambia los filtros para ver otros lotes.',
+                          ),
                         ),
                       Card(
                         margin: EdgeInsets.zero,
