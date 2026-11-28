@@ -7,6 +7,16 @@ class ContractCoOwner {
   const ContractCoOwner({required this.fullName, required this.documentType, required this.documentNumber});
 }
 
+/// The document and name the buyer registered before separating (US-19, Scenario 3), which the generated contract
+/// names them by.
+class ContractBuyer {
+  final String fullName;
+  final String documentType;
+  final String documentNumber;
+
+  const ContractBuyer({required this.fullName, required this.documentType, required this.documentNumber});
+}
+
 /// A web reservation whose payment was verified and that has no contract yet: the back office can issue it
 /// now (US-21).
 class ContractToIssue {
@@ -26,6 +36,9 @@ class ContractToIssue {
   final DateTime verifiedAt;
   final ContractCoOwner? coOwner;
 
+  /// Null when the buyer never registered their data; the contract then names them by their account.
+  final ContractBuyer? buyer;
+
   const ContractToIssue({
     required this.transactionId,
     required this.projectName,
@@ -35,6 +48,7 @@ class ContractToIssue {
     required this.currency,
     required this.verifiedAt,
     this.coOwner,
+    this.buyer,
   });
 }
 

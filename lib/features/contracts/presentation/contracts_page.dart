@@ -169,7 +169,7 @@ class _ContractCard extends StatelessWidget {
           children: [
             Text('Lote ${contract.lotCode} · ${contract.projectName}', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
-            Text('Comprador: ${contract.buyerEmail ?? 'cuenta eliminada'}'),
+            Text('Comprador: ${ContractLabels.buyer(contract)}'),
             Text(
               'Inicial verificada: ${Formats.money(contract.initialAmount, currency: contract.currency)} '
               'el ${Formats.dateTime(contract.verifiedAt)}',

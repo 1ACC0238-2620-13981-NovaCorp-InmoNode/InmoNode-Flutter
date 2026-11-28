@@ -61,6 +61,7 @@ class ContractIssuingRepositoryImpl implements ContractIssuingRepository {
 
   ContractToIssue _toContract(ContractToIssueDto dto) {
     final coOwner = dto.coOwner;
+    final buyer = dto.buyer;
     return ContractToIssue(
       transactionId: dto.transactionId,
       projectName: dto.projectName,
@@ -75,6 +76,13 @@ class ContractIssuingRepositoryImpl implements ContractIssuingRepository {
               fullName: coOwner.fullName,
               documentType: coOwner.documentType,
               documentNumber: coOwner.documentNumber,
+            ),
+      buyer: buyer == null
+          ? null
+          : ContractBuyer(
+              fullName: buyer.fullName,
+              documentType: buyer.documentType,
+              documentNumber: buyer.documentNumber,
             ),
     );
   }

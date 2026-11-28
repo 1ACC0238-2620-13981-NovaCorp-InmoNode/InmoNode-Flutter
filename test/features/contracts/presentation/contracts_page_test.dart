@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:inmonode/features/contracts/application/contract_queue_activity.dart';
 import 'package:inmonode/features/contracts/domain/contract_draft.dart';
 import 'package:inmonode/features/contracts/domain/contract_rejection.dart';
+import 'package:inmonode/features/contracts/domain/contract_to_issue.dart';
 import 'package:inmonode/features/contracts/presentation/contract_labels.dart';
 import 'package:inmonode/features/contracts/presentation/contracts_page.dart';
 
@@ -137,6 +138,55 @@ void main() {
     expect(
       ContractLabels.draftFailure('DOCUMENT_GENERATION_EXPIRED'),
       'La solicitud del PDF venció sin terminar. Vuelve a generarlo.',
+    );
+  });
+
+  test('the buyer reads as the contract names them: by their registered data, with their account (US-19)', () {
+    const registered = ContractBuyer(fullName: 'Luis Quispe', documentType: 'DNI', documentNumber: '70123456');
+    final contract = testContract();
+
+    expect(ContractLabels.buyer(contract), 'comprador@example.test');
+    expect(
+      ContractLabels.buyer(
+        ContractToIssue(
+          transactionId: contract.transactionId,
+          projectName: contract.projectName,
+          lotCode: contract.lotCode,
+          buyerEmail: contract.buyerEmail,
+          initialAmount: contract.initialAmount,
+          currency: contract.currency,
+          verifiedAt: contract.verifiedAt,
+          buyer: registered,
+        ),
+      ),
+      'Luis Quispe (DNI 70123456) · comprador@example.test',
+    );
+    expect(
+      ContractLabels.buyer(
+        ContractToIssue(
+          transactionId: 'tx-2',
+          projectName: 'Villa del Sol',
+          lotCode: 'A-03',
+          initialAmount: 6200,
+          currency: 'PEN',
+          verifiedAt: contract.verifiedAt,
+          buyer: registered,
+        ),
+      ),
+      'Luis Quispe (DNI 70123456)',
+    );
+    expect(
+      ContractLabels.buyer(
+        ContractToIssue(
+          transactionId: 'tx-3',
+          projectName: 'Villa del Sol',
+          lotCode: 'A-04',
+          initialAmount: 6200,
+          currency: 'PEN',
+          verifiedAt: contract.verifiedAt,
+        ),
+      ),
+      'cuenta eliminada',
     );
   });
 }

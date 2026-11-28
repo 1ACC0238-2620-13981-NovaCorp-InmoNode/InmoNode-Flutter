@@ -107,6 +107,47 @@ void main() {
     expect(reads, 1);
   });
 
+  testWidgets('a web voucher shows the data and the photo of the document the buyer registered (US-19, Scenario 3)', (
+    tester,
+  ) async {
+    final opened = <String>[];
+    final registered = {
+      ...withVoucher('https://files.test/voucher-1', DateTime.now().add(const Duration(minutes: 9))),
+      'identityDocumentUrl': 'https://files.test/buyer-profiles/7/photo.jpg',
+      'identityDocumentUrlExpiresAt': DateTime.now().add(const Duration(minutes: 9)).toUtc().toIso8601String(),
+      'buyer': {'documentType': 'DNI', 'documentNumber': '45678912', 'fullName': 'Ana Quispe', 'phone': '987654321'},
+    };
+    final api = BuyerApi(
+      MockClient((request) async => json({'items': [registered], 'totalCount': 1, 'page': 1, 'limit': 20})),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: VerificationsPage(api: api, openLink: (url) async {
+          opened.add(url);
+          return true;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Comprador: Ana Quispe · DNI 45678912 · Tel. 987654321'), findsOneWidget);
+    expect(find.textContaining('no registró sus datos'), findsNothing);
+    await tester.tap(find.text('Ver documento de identidad'));
+    await tester.pumpAndSettle();
+    expect(opened, ['https://files.test/buyer-profiles/7/photo.jpg']);
+  });
+
+  testWidgets('a web voucher whose buyer never registered their data says so', (tester) async {
+    final item = withVoucher('https://files.test/voucher-1', DateTime.now().add(const Duration(minutes: 9)));
+    final api = BuyerApi(MockClient((request) async => json({'items': [item], 'totalCount': 1, 'page': 1, 'limit': 20})));
+    await tester.pumpWidget(MaterialApp(home: VerificationsPage(api: api)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('El comprador no registró sus datos ni la foto de su documento.'), findsOneWidget);
+    expect(find.textContaining('Comprador:'), findsNothing);
+    expect(find.text('Ver documento de identidad'), findsNothing);
+  });
+
   testWidgets('an expired voucher link is read again from the queue before opening it', (tester) async {
     var reads = 0;
     final opened = <String>[];

@@ -9,6 +9,15 @@ abstract final class ContractLabels {
     return '${coOwner.fullName} (${coOwner.documentType} ${coOwner.documentNumber})';
   }
 
+  /// The buyer as the contract names them: by the data they registered (US-19, Scenario 3), with their account.
+  static String buyer(ContractToIssue contract) {
+    final buyer = contract.buyer;
+    final account = contract.buyerEmail;
+    if (buyer == null) return account ?? 'cuenta eliminada';
+    final named = '${buyer.fullName} (${buyer.documentType} ${buyer.documentNumber})';
+    return account == null ? named : '$named · $account';
+  }
+
   /// The size of a PDF, rounded up to whole kilobytes.
   static String size(int bytes) => '${(bytes / 1024).ceil()} KB';
 

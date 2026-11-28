@@ -25,6 +25,7 @@ class ContractToIssueDto {
   final String currency;
   final String verifiedAt;
   final CoOwnerDto? coOwner;
+  final CoOwnerDto? buyer;
 
   const ContractToIssueDto({
     required this.transactionId,
@@ -35,10 +36,12 @@ class ContractToIssueDto {
     required this.currency,
     required this.verifiedAt,
     this.coOwner,
+    this.buyer,
   });
 
   factory ContractToIssueDto.fromJson(Map<String, dynamic> json) {
     final coOwner = json['coOwner'];
+    final buyer = json['buyer'];
     return ContractToIssueDto(
       transactionId: json['transactionId'] as String,
       projectName: json['projectName'] as String,
@@ -48,6 +51,8 @@ class ContractToIssueDto {
       currency: json['currency'] as String,
       verifiedAt: json['verifiedAt'] as String,
       coOwner: coOwner == null ? null : CoOwnerDto.fromJson(coOwner as Map<String, dynamic>),
+      // The buyer resource also carries the phone, which the queue does not show.
+      buyer: buyer == null ? null : CoOwnerDto.fromJson(buyer as Map<String, dynamic>),
     );
   }
 }

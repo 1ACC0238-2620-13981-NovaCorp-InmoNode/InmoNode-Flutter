@@ -238,7 +238,12 @@ class _PendingCard extends StatelessWidget {
     final amount = num.tryParse('${item['amount']}');
     final initial = num.tryParse('${item['initialAmount']}');
     final late = item['late'] == true;
+    // What a web buyer registered with the photo of their document, to compare them (US-19, Scenario 3).
+    final buyer = item['buyer'] as Map<String, dynamic>?;
     final details = [
+      if (buyer != null)
+        'Comprador: ${buyer['fullName']} · ${buyer['documentType']} '
+            '${buyer['documentNumber']} · Tel. ${buyer['phone']}',
       'Operación ${item['operationCode']} del ${BuyerLabels.date(item['operationDate'])}',
       'Inicial de la separación: ${BuyerLabels.money(item['initialAmount'], currency)}',
       'Recibido el ${BuyerLabels.dateTime(item['submittedAt'])} · '
@@ -277,6 +282,12 @@ class _PendingCard extends StatelessWidget {
             if (item['identityDocumentPending'] == true)
               Text(
                 'Documento de identidad pendiente.',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            // A web separation made before the portal asked for the buyer's data.
+            if (item['channel'] == 'WEB' && buyer == null)
+              Text(
+                'El comprador no registró sus datos ni la foto de su documento.',
                 style: TextStyle(color: theme.colorScheme.error),
               ),
             const SizedBox(height: 12),

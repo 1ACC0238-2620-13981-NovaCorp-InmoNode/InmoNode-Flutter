@@ -57,6 +57,7 @@ void main() {
             'currency': 'PEN',
             'verifiedAt': '2026-11-27T22:15:00Z',
             'coOwner': {'fullName': 'Ana Torres', 'documentType': 'DNI', 'documentNumber': '45678912'},
+            'buyer': {'documentType': 'DNI', 'documentNumber': '70123456', 'fullName': 'Luis Quispe', 'phone': '987654321'},
           },
         ],
         'totalCount': 21,
@@ -75,6 +76,10 @@ void main() {
     expect(contract.initialAmount, 6200);
     expect(contract.verifiedAt, DateTime.utc(2026, 11, 27, 22, 15));
     expect(contract.coOwner?.documentNumber, '45678912');
+    // The data the buyer registered before separating, which the generated contract names them by (US-19).
+    expect(contract.buyer?.fullName, 'Luis Quispe');
+    expect(contract.buyer?.documentType, 'DNI');
+    expect(contract.buyer?.documentNumber, '70123456');
     expect(page.hasPrevious, isTrue);
     expect(page.hasNext, isFalse);
   });
