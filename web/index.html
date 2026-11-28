@@ -42,5 +42,16 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+  <!--
+    pdf.js draws the contract inside the app (pdfx), so the buyer reads it to the end before agreeing to it.
+    The version is the one pdfx expects; the integrity hash pins the exact file.
+  -->
+  <script type="module" src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs"
+          integrity="sha384-DGfXL3Vw9YhOEK33FiDLr/Mu/Dbg18E0QJqJ5XUrkQrDPBohqNH4DSIVWD2KC45I"
+          crossorigin="anonymous"></script>
+  <script type="module">
+    globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs';
+  </script>
 </body>
 </html>

@@ -133,6 +133,6 @@ void main() {
     expect(find.textContaining('solicita una adenda'), findsOneWidget);
     expect(find.text('Designar co-propietario'), findsNothing);
     expect(find.text('Cambiar co-propietario'), findsNothing);
-    expect(find.text('Dar conformidad al contrato'), findsOneWidget);
+    expect(find.text('Leer y dar conformidad'), findsOneWidget);
   });
 }

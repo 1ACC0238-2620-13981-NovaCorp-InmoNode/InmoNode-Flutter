@@ -48,6 +48,7 @@ dependencies:
   flutter_stripe_web: ^9.0.0
   web_socket_channel: ^3.0.3
   file_saver: ^0.7.0
+  pdfx: ^2.11.1
 
 dev_dependencies:
   flutter_test:

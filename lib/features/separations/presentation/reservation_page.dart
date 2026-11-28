@@ -5,16 +5,22 @@ import 'package:inmonode/core/widgets/load_failure.dart';
 import 'package:inmonode/core/widgets/reading_list.dart';
 import 'package:inmonode/features/separations/application/buyer_activity.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/infrastructure/contract_pages.dart';
 import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
+import 'package:inmonode/features/separations/presentation/contract_reading_page.dart';
 import 'package:inmonode/features/vouchers/presentation/voucher_upload_page.dart';
 
 class ReservationPage extends StatefulWidget {
   final BuyerApi api;
   final String transactionId;
+
+  /// Draws the issued contract for its reading before the agreement.
+  final ContractDrawer drawContract;
   const ReservationPage({
     super.key,
     required this.api,
     required this.transactionId,
+    this.drawContract = drawContractPages,
   });
   @override
   State<ReservationPage> createState() => _ReservationPageState();
@@ -75,30 +81,32 @@ class _ReservationPageState extends State<ReservationPage> {
     if (mounted) showMessage(context, 'Comprobante enviado a verificación.');
   }
 
+  /// Opens the contract to read it whole; the agreement is registered from there (US-22).
   Future<bool> acknowledge(Object contractId) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Conformidad contractual'),
-        content: const Text(
-          'Declaro haber leído el contrato y acepto sus términos preliminares.',
+    final agreed = await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => ContractReadingPage(
+          load: readContract,
+          onAgree: () =>
+              widget.api.post('contracts/$contractId/acknowledgment'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Acepto'),
-          ),
-        ],
       ),
     );
-    if (confirmed != true) return false;
-    await widget.api.post('contracts/$contractId/acknowledgment');
+    if (agreed != true) return false;
     changed();
     return true;
+  }
+
+  /// Asks for the contract again, since the link read with this page may have expired.
+  Future<List<ContractPage>> readContract() async {
+    final contract =
+        await widget.api.get('$route/contract') as Map<String, dynamic>;
+    final url = contract['downloadUrl'] as String?;
+    if (url == null) {
+      throw const FormatException('El contrato todavía no está disponible.');
+    }
+    return widget.drawContract(url);
   }
 
   @override
@@ -269,7 +277,7 @@ class _ReservationPageState extends State<ReservationPage> {
                 if (contract['contractId'] != null &&
                     contract['acknowledgedAt'] == null)
                   AsyncAction(
-                    label: 'Dar conformidad al contrato',
+                    label: 'Leer y dar conformidad',
                     doneMessage: 'Conformidad registrada.',
                     action: () => acknowledge(contract['contractId'] as Object),
                   ),
