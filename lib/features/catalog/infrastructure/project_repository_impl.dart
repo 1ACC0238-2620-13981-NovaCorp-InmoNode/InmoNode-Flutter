@@ -20,7 +20,8 @@ class ProjectRepositoryImpl implements ProjectRepository {
   }
 
   @override
-  Future<Project> getProject(int projectId) async => _toProject(await api.getById(projectId));
+  Future<Project> getProject(int projectId) async =>
+      _toProject(await api.getById(projectId));
 
   @override
   Future<List<Lot>> getProjectLots(int projectId) async {
@@ -36,7 +37,11 @@ class ProjectRepositoryImpl implements ProjectRepository {
       coverImageUrl: dto.coverImageUrl,
       priceRange: priceRange == null
           ? null
-          : PriceRange(min: priceRange.min, max: priceRange.max, currency: priceRange.currency),
+          : PriceRange(
+              min: priceRange.min,
+              max: priceRange.max,
+              currency: priceRange.currency,
+            ),
       totalLots: dto.totalLots,
       availabilityPercentage: dto.availabilityPercentage,
       soldOut: dto.soldOut,
@@ -57,6 +62,7 @@ class ProjectRepositoryImpl implements ProjectRepository {
         lateFeeRate: rules.lateFeeRate,
       ),
       stages: dto.stages,
+      images: dto.images,
     );
   }
 
@@ -70,6 +76,7 @@ class ProjectRepositoryImpl implements ProjectRepository {
       price: dto.price,
       currency: dto.currency,
       status: LotStatus.fromApiName(dto.status),
+      boundary: dto.boundary,
     );
   }
 }

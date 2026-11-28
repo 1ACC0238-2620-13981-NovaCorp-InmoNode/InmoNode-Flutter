@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/theme.dart';
@@ -10,7 +13,15 @@ void main() {
   // Clean Web URLs (/verify-email instead of /#/verify-email), as the account emails expect.
   usePathUrlStrategy();
   setupDependencies();
+  registerFontLicenses();
   runApp(const MainApp());
+}
+
+/// The bundled Josefin Sans is under the SIL Open Font License, which travels with the app.
+void registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Josefin Sans'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
 }
 
 class MainApp extends StatelessWidget {
@@ -24,6 +35,10 @@ class MainApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: MaterialTheme(textTheme).light(),
       darkTheme: MaterialTheme(textTheme).dark(),
+      // Material's own texts (date picker, text selection menu, tooltips) in Latin American Spanish.
+      locale: const Locale('es', '419'),
+      supportedLocales: const [Locale('es', '419'), Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // On Web the app can open at /verify-email?token=... or /reset-password?token=...;
       // any route lands on the app entry.
       onGenerateInitialRoutes: (initialRoute) => [

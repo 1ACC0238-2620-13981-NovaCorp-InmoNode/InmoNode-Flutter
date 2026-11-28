@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
+import 'package:inmonode/core/widgets/inmonode_logo.dart';
 import 'package:inmonode/features/iam/presentation/email_link.dart';
 import 'package:inmonode/features/iam/presentation/login_page.dart';
 import 'package:inmonode/features/iam/presentation/login_view_model.dart';
@@ -102,7 +103,16 @@ class _SplashPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InmoNodeLogo(markSize: 72),
+            SizedBox(height: 32),
+            SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3)),
+          ],
+        ),
+      ),
     );
   }
 }

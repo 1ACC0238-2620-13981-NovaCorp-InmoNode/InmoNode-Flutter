@@ -8,6 +8,7 @@ class Project {
   final String? coverImageUrl;
   final FinancingRules financingRules;
   final List<String> stages;
+  final List<String> images;
 
   const Project({
     required this.id,
@@ -16,5 +17,6 @@ class Project {
     this.coverImageUrl,
     required this.financingRules,
     required this.stages,
+    this.images = const [],
   });
 }

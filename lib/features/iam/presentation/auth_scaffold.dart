@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/widgets/inmonode_logo.dart';
 
 /// Centered, width-limited layout shared by the account pages, so they read well on Web too.
 class AuthScaffold extends StatelessWidget {
@@ -27,20 +28,7 @@ class AuthScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.home_work_outlined, color: theme.colorScheme.primary, size: 32),
-                      const SizedBox(width: 8),
-                      Text(
-                        'inmoNode',
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
+                  const Center(child: InmoNodeLogo(markSize: 56)),
                   const SizedBox(height: 32),
                   Text(title, style: theme.textTheme.headlineSmall),
                   if (subtitle != null) ...[

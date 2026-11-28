@@ -22,6 +22,7 @@ void main() {
   test('writes dates as day, month and year', () {
     expect(Formats.date(DateTime(2027, 2, 1)), '01/02/2027');
     expect(Formats.time(DateTime(2027, 2, 1, 18, 5)), '18:05');
+    expect(Formats.dateTime(DateTime(2027, 2, 1, 18, 5)), '01/02/2027 18:05');
   });
 
   test('reads the amounts the buyer types', () {

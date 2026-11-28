@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/di/dependency_injection.dart';
+import 'package:inmonode/core/widgets/document_actions.dart';
+import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/catalog_admin/presentation/project_image_upload.dart';
 import 'package:inmonode/core/formatting/formats.dart';
 import 'package:inmonode/features/catalog_admin/domain/admin_lot.dart';
 import 'package:inmonode/features/catalog_admin/domain/admin_project.dart';
@@ -91,6 +95,17 @@ class _AdminCatalogPageState extends State<AdminCatalogPage> {
                 if (project != null) ...[
                   const SizedBox(height: 8),
                   _ProjectSummary(viewModel: viewModel, project: project),
+                  if (getIt.isRegistered<BuyerApi>()) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AsyncAction(
+                        label: 'Agregar fotografía a la galería',
+                        doneMessage: 'Fotografía agregada a la galería del proyecto.',
+                        action: () => uploadProjectImage(getIt<BuyerApi>(), project.id),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 32),
                   NewLotForm(key: ValueKey(project.id), viewModel: viewModel, project: project),
                   const SizedBox(height: 32),

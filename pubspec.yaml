@@ -36,9 +36,19 @@ dependencies:
   http: ^1.6.0
   get_it: ^9.3.0
   flutter_secure_storage: ^11.2.0
+  flutter_localizations:
+    sdk: flutter
   flutter_web_plugins:
     sdk: flutter
   intl: ^0.20.3
+  file_selector: ^1.1.0
+  url_launcher: ^6.3.3
+  uuid: ^4.6.0
+  flutter_stripe: ^15.0.0
+  flutter_stripe_web: ^9.0.0
+  web_socket_channel: ^3.0.3
+  file_saver: ^0.7.0
+  pdfx: ^2.11.1
 
 dev_dependencies:
   flutter_test:
@@ -52,6 +62,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   bdd_widget_test: ^3.0.5
   build_runner: ^2.16.2
+  file_selector_platform_interface: ^2.7.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -63,6 +74,16 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    # License of the bundled Josefin Sans, shown with the other licenses of the app.
+    - assets/fonts/OFL.txt
+
+  # Typography of the style guide (Project Report, 3.1.1.1). One variable file covers every weight.
+  fonts:
+    - family: JosefinSans
+      fonts:
+        - asset: assets/fonts/JosefinSans-VariableFont_wght.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

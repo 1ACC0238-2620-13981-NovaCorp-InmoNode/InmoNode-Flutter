@@ -1,6 +1,8 @@
 import 'package:inmonode/core/di/dependency_injection.dart';
 
+import 'fake_file_picker.dart';
 import 'in_memory_accounts.dart';
+import 'in_memory_buyer_services.dart';
 import 'in_memory_catalog.dart';
 import 'in_memory_quotations.dart';
 
@@ -26,6 +28,11 @@ class World {
   final InMemorySessions sessions = InMemorySessions();
   final InMemoryCatalog catalog = InMemoryCatalog();
   late final InMemoryQuotations quotations = InMemoryQuotations(catalog);
+  late final InMemoryBuyerServices buyer = InMemoryBuyerServices(catalog, quotations);
+  final FakeFilePicker filePicker = FakeFilePicker();
+
+  /// The contract links the app drew to show the contract, oldest first.
+  final List<String> drawnContracts = [];
 
   /// Number of accounts before the scenario's action, to tell whether it created one.
   int accountsBefore = 0;

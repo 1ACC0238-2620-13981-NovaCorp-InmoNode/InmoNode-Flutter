@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/presentation/buyer_assets_page.dart';
+import 'package:inmonode/features/separations/presentation/buyer_profile_page.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
-import 'package:inmonode/core/widgets/section_placeholder.dart';
+import 'package:inmonode/features/verifications/presentation/verifications_page.dart';
+import 'package:inmonode/features/contracts/application/contract_queue_activity.dart';
+import 'package:inmonode/features/contracts/presentation/contracts_page.dart';
+import 'package:inmonode/features/contracts/presentation/contracts_view_model.dart';
 import 'package:inmonode/features/catalog/presentation/projects_page.dart';
 import 'package:inmonode/features/catalog/presentation/projects_view_model.dart';
 import 'package:inmonode/features/catalog_admin/presentation/admin_catalog_page.dart';
@@ -26,12 +32,14 @@ class RoleHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final profile = ShellSection(
+    ShellSection profileWith({List<Widget> actions = const []}) => ShellSection(
       label: 'Perfil',
       icon: Icons.person_outline,
       selectedIcon: Icons.person,
-      builder: (_) => ProfilePage(viewModel: sessionViewModel),
+      builder: (_) =>
+          ProfilePage(viewModel: sessionViewModel, actions: actions),
     );
+    final profile = profileWith();
 
     return switch (role) {
       UserRole.buyer => RoleShell(
@@ -50,7 +58,14 @@ class RoleHomePage extends StatelessWidget {
               createViewModel: () => getIt<SimulatorViewModel>(),
             ),
           ),
-          profile,
+          ShellSection(
+            label: 'Mis lotes',
+            icon: Icons.receipt_long_outlined,
+            selectedIcon: Icons.receipt_long,
+            builder: (_) => BuyerAssetsPage(api: getIt<BuyerApi>()),
+          ),
+          // The profile closes the navigation of every role; a buyer corrects their data there (US-19).
+          profileWith(actions: const [BuyerDataButton()]),
         ],
       ),
       UserRole.catalogAdmin => RoleShell(
@@ -72,10 +87,18 @@ class RoleHomePage extends StatelessWidget {
             label: 'Verificaciones',
             icon: Icons.fact_check_outlined,
             selectedIcon: Icons.fact_check,
-            builder: (_) => const SectionPlaceholder(
-              title: 'Verificaciones',
-              icon: Icons.fact_check,
-              message: 'La verificación de comprobantes llegará en el Release 2 (US-54).',
+            builder: (_) => VerificationsPage(
+              api: getIt<BuyerApi>(),
+              onApproved: getIt<ContractQueueActivity>().changed,
+            ),
+          ),
+          ShellSection(
+            label: 'Contratos',
+            icon: Icons.history_edu_outlined,
+            selectedIcon: Icons.history_edu,
+            builder: (_) => ContractsPage(
+              createViewModel: () => getIt<ContractsViewModel>(),
+              activity: getIt<ContractQueueActivity>(),
             ),
           ),
           profile,

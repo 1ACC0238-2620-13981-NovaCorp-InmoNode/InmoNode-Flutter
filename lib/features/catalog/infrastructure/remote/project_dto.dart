@@ -6,6 +6,7 @@ class ProjectDto {
   final String? coverImageUrl;
   final FinancingRulesDto financingRules;
   final List<String> stages;
+  final List<String> images;
 
   const ProjectDto({
     required this.id,
@@ -14,6 +15,7 @@ class ProjectDto {
     required this.coverImageUrl,
     required this.financingRules,
     required this.stages,
+    this.images = const [],
   });
 
   factory ProjectDto.fromJson(Map<String, dynamic> json) {
@@ -22,8 +24,17 @@ class ProjectDto {
       name: json['name'] as String,
       location: json['location'] as String,
       coverImageUrl: json['coverImageUrl'] as String?,
-      financingRules: FinancingRulesDto.fromJson(json['financingRules'] as Map<String, dynamic>),
-      stages: [for (final stage in json['stages'] as List<dynamic>? ?? const []) stage as String],
+      financingRules: FinancingRulesDto.fromJson(
+        json['financingRules'] as Map<String, dynamic>,
+      ),
+      stages: [
+        for (final stage in json['stages'] as List<dynamic>? ?? const [])
+          stage as String,
+      ],
+      images: [
+        for (final image in json['images'] as List<dynamic>? ?? const [])
+          (image as Map<String, dynamic>)['url'] as String,
+      ],
     );
   }
 }
@@ -43,7 +54,8 @@ class FinancingRulesDto {
 
   factory FinancingRulesDto.fromJson(Map<String, dynamic> json) {
     return FinancingRulesDto(
-      minDownPaymentPercentage: (json['minDownPaymentPercentage'] as num).toDouble(),
+      minDownPaymentPercentage: (json['minDownPaymentPercentage'] as num)
+          .toDouble(),
       annualInterestRate: (json['annualInterestRate'] as num).toDouble(),
       maxTermMonths: json['maxTermMonths'] as int,
       lateFeeRate: (json['lateFeeRate'] as num).toDouble(),

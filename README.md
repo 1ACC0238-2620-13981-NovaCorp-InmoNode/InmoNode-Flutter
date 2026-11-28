@@ -1,6 +1,79 @@
 # InmoNode-Flutter
 
-Aplicación Flutter (Android y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo y verificación de comprobantes) descritas en el informe del proyecto.
+## Implementación local del Sprint 3
+
+La rama `feature/sprint-3` amplía la base del Sprint 2 con:
+
+- US-16: filtros de área mínima, precio máximo y estado sobre los lotes descargados, con plano de los polígonos GeoJSON y selección de parcelas.
+- US-18 y US-19: descarga autenticada del cronograma PDF y solicitud de separación con confirmación, usando la cotización vigente. Las referencias de separaciones recientes, con el código del lote, se guardan por cuenta en almacenamiento seguro y se consultan desde **Mis lotes**, que se recarga cuando el comprador separa un lote o actúa sobre él.
+- US-20: selección de comprobante, carga directa al almacenamiento con URL firmada y registro de sus datos para verificación. El token de la sesión no se envía al almacenamiento.
+- US-21 y US-22: consulta del contrato, lectura del PDF, conformidad explícita y enlaces de firma y constancia cuando el backend los entrega.
+- US-23 a US-28: estado de cuenta, cuotas próximas o vencidas, historial paginado de comprobantes, certificado de no adeudo condicionado a `fullyPaid`, consolidación por moneda y designación de co-propietario con DNI.
+- US-54 y US-46: bandeja paginada de verificación con aprobación y rechazo motivado. Cada comprobante abre su archivo y, en las separaciones de campo, el documento de identidad; como sus enlaces duran 10 minutos, uno vencido se vuelve a pedir a la bandeja antes de abrirlo.
+- US-21 y US-45 (back-office): sección **Contratos** de `FINANCE_ADMIN` con la cola de separaciones verificadas sin contrato. Finanzas pide al backend el PDF del contrato, que responde 202 y lo genera en segundo plano; la app consulta la solicitud hasta que queda lista o falla, abre el PDF con un enlace nuevo y emite el contrato con `documentId` (el id de la solicitud) y `sizeBytes`, previa confirmación. Un PDF fallido o vencido se puede generar de nuevo. La cola se recarga cuando se aprueba un comprobante.
+- US-55: formulario Stripe en Web y Payment Sheet en Android e iOS. El monto y las claves públicas provienen del backend; cada intento lleva `Idempotency-Key`. La acreditación depende del webhook del servidor, y la pantalla permite consultar su confirmación.
+- US-57: carga de JPG/PNG hasta 5 MB desde el catálogo y galería en la ficha del proyecto, conservando la imagen de respaldo existente.
+- US-42: suscripción pública a los eventos de disponibilidad del proyecto, heartbeat y reconexión.
+
+### Validación y dependencias de entrega
+
+Ejecutar `flutter analyze`, `flutter test`, `flutter build web --release`, `flutter build apk --release` y, en macOS, `flutter build ios --release --no-codesign` con el SDK que fija la integración continua (Flutter 3.47.9). Con esa versión, el análisis no reporta avisos.
+
+Las integraciones deben validarse con cuentas BUYER, CATALOG_ADMIN y FINANCE_ADMIN en el backend que incluya los contratos del Sprint 3. Stripe requiere claves y webhook configurados en el servidor. La app nunca debe recibir la clave secreta de Stripe. Las pruebas automatizadas no acreditan cobros, firma real, correos de cuotas ni distribución por Firebase.
+
+El contrato actual de separación solo admite `quotationId`. La captura de datos personales en la primera separación indicada por T67 requiere acordar y exponer ese contrato en el backend. Los filtros operan sobre el catálogo ya descargado; todavía no envían los rangos como parámetros al servidor. La galería permite agregar fotos, pero no ordenarlas ni eliminarlas. La designación de co-propietario de esta versión admite DNI y se cierra al emitirse el contrato; después requiere una adenda.
+
+El `statusUrl` de una solicitud de PDF llega desde la raíz del servidor (`/api/v1/document-requests/{id}`), así que la app la consulta por su id bajo `API_BASE_URL`, que ya termina en `/api/v1`. La generación del PDF usa la cola de mensajes del backend (RabbitMQ o su worker interno); la emisión con un PDF subido a mano y el reenvío a firma no tienen pantalla en esta app.
+
+### Almacenamiento de archivos (CORS)
+
+En Web, el navegador sube los comprobantes y las fotografías de la galería directamente al almacenamiento con la URL firmada (`PUT`). También descarga con `fetch` (`GET`) las fotografías de la galería, porque CanvasKit dibuja las imágenes a partir de sus bytes, y el contrato que el comprador lee antes de dar su conformidad. Si el bucket no permite esos métodos desde el origen de la app, el navegador bloquea la petición antes de enviarla y la app indica que el archivo no llegó al almacenamiento. En producción, el bucket S3 necesita una regla CORS como esta:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://inmonode-swart.vercel.app", "http://localhost:5173"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3000
+  }
+]
+```
+
+Con el Docker Compose de InmoNode-Backend, RustFS lee el origen de `RUSTFS_CORS_ALLOWED_ORIGINS`. Basta un `docker-compose.override.yml` junto al del backend:
+
+```yaml
+services:
+  inmonode-storage:
+    environment:
+      RUSTFS_CORS_ALLOWED_ORIGINS: "http://localhost:5173"
+```
+
+Android e iOS no aplican CORS.
+
+### Lectura del contrato
+
+Antes de dar su conformidad (US-22), el comprador lee el contrato emitido dentro de la app, página por página, y la casilla se habilita al llegar al final. `pdfx` dibuja las páginas con el motor PDF de Android e iOS y, en Web, con pdf.js: `web/index.html` lo carga desde jsDelivr en la versión que `pdfx` espera (4.6.82), fijada con su hash de integridad. Si se actualiza `pdfx`, hay que revisar esa versión y su hash.
+
+### Android
+
+- El cronograma y el certificado de no adeudo se guardan con el diálogo **Guardar en** del sistema, que no requiere permisos de almacenamiento.
+- Los contratos, comprobantes y constancias se abren en el navegador del dispositivo. La app solo abre enlaces `https`, salvo en `localhost`, `127.0.0.1` y `10.0.2.2`, donde el almacenamiento local responde por `http`.
+- El emulador alcanza el backend local en `10.0.2.2`: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1`. Solo las compilaciones debug permiten `http` a esos hosts (`android/app/src/debug/res/xml/network_security_config.xml`); el APK de release exige `https`.
+
+### iOS
+
+- Se compila en macOS con Xcode. El bundle es `com.novacorp.inmonode`, como el `applicationId` de Android, y la versión mínima es iOS 15, la que exige el SDK de Stripe. Los plugins se integran con Swift Package Manager, así que no hace falta CocoaPods.
+- En el simulador: `open -a Simulator` y luego `flutter run`. El simulador alcanza el backend local en `localhost`: `flutter run --dart-define=API_BASE_URL=http://localhost:8080/api/v1`. `Info.plist` permite `http` solo hacia la red local (`NSAllowsLocalNetworking`); el resto exige `https`.
+- En un iPhone: conectarlo al Mac, abrir `ios/Runner.xcworkspace` en Xcode y elegir un equipo en **Signing & Capabilities** de `Runner` (sirve un Apple ID personal), y luego `flutter run`. Con un Apple ID personal, la instalación dura 7 días. En el iPhone se usa el backend de Render.
+- El comprobante y las fotografías de la galería se eligen desde la app **Archivos**: el selector de iOS no muestra la fototeca, así que una foto se guarda antes en Archivos. Solo acepta JPG, PNG y, en el comprobante, PDF.
+- El cronograma y el certificado de no adeudo se guardan con el diálogo **Guardar en Archivos**.
+- El Payment Sheet de Stripe vuelve a la app por el esquema `inmonode://` cuando el banco abre su página en el navegador, y pide la cámara solo para escanear la tarjeta.
+
+El flujo de campo, OCR y cifrado Room del Sprint 3 corresponde a **InmoNode-Mobile**. El despliegue Vercel y la distribución del APK no se ejecutan al modificar este repositorio.
+
+Aplicación Flutter (Android, iOS y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo, verificación de comprobantes y emisión de contratos) descritas en el informe del proyecto.
 
 La operación del Agente Comercial de Campo (EP-01 y EP-02) se desarrolla en la aplicación Android nativa [InmoNode-Mobile](https://github.com/1ACC0238-2620-13981-NovaCorp-InmoNode/InmoNode-Mobile).
 
@@ -10,12 +83,12 @@ La operación del Agente Comercial de Campo (EP-01 y EP-02) se desarrolla en la 
 ## Requisitos
 
 - Flutter 3.47 (Dart 3.13) o superior
-- Android SDK o Google Chrome
+- Android SDK, Xcode (iOS, solo en macOS) o Google Chrome
 
 ```bash
 flutter pub get
 flutter run -d chrome --web-port 5173   # Web
-flutter run                             # Dispositivo o emulador Android
+flutter run                             # Dispositivo o emulador Android, o simulador de iOS
 flutter analyze
 flutter test
 ```
@@ -32,7 +105,7 @@ Con el backend local se usan las cuentas de personal de desarrollo (`CATALOG_ADM
 
 ## Pruebas de aceptación (BDD)
 
-Los criterios de aceptación de las historias del Sprint 2 (US-14, US-15, US-17, US-51, US-52 y US-53) están escritos en Gherkin en `test/acceptance/*.feature`, con dos escenarios por historia. A partir de cada feature, `bdd_widget_test` genera su runner (`*_test.dart`), que llama a los steps de `test/acceptance/step/`.
+Los criterios de aceptación de las historias del Sprint 2 (US-14, US-15, US-17, US-51, US-52 y US-53) y del autoservicio del comprador del Sprint 3 (US-19, US-20, US-21, US-22 y US-23) están escritos en Gherkin en `test/acceptance/*.feature`, con dos o tres escenarios por historia. A partir de cada feature, `bdd_widget_test` genera su runner (`*_test.dart`), que llama a los steps de `test/acceptance/step/`.
 
 Cada escenario abre la app completa, cableada como en `main.dart`, contra los Web Services en memoria de `test/acceptance/support/`, sin llamar a Render. Estos reproducen las reglas del backend:
 
@@ -40,7 +113,13 @@ Cada escenario abre la app completa, cableada como en `main.dart`, contra los We
 - las cifras del catálogo, que excluyen los lotes en borrador;
 - las reglas de publicación;
 - la validación del polígono;
-- la amortización francesa de las cotizaciones.
+- la amortización francesa de las cotizaciones;
+- la separación, que bloquea el lote por una hora y se rechaza si otra operación lo tomó antes;
+- el comprobante, que solo se registra con su archivo ya en el repositorio de archivos;
+- el contrato, en elaboración cuando se verifica el pago y legible cuando se emite;
+- el estado de cuenta, que suma lo pagado y lo pendiente.
+
+El selector de archivos del dispositivo y el motor de PDF también se reemplazan: el escenario elige el archivo que se adjunta, y cada contrato tiene seis páginas en blanco, más de las que caben en la ventana.
 
 El administrador y el comprador comparten el mismo catálogo, así que lo que publica uno es lo que ve el otro.
 
@@ -54,11 +133,11 @@ Los runners generados se versionan, y los steps existentes nunca se sobrescriben
 
 ## Integración continua
 
-`.github/workflows/flutter-ci.yml` se ejecuta en cada PR y en cada push a `develop` y `main`. Comprueba que los runners coincidan con sus `.feature` y luego corre `flutter analyze`, las pruebas unitarias y de widgets y los escenarios de aceptación. El resumen del job muestra el resultado de cada escenario, generado por `tool/acceptance_report.dart`. El artefacto `acceptance-results` guarda `results.json` y `report.md`.
+`.github/workflows/flutter-ci.yml` se ejecuta en cada PR y en cada push a `develop` y `main`. Comprueba que los runners coincidan con sus `.feature` y luego corre `flutter analyze`, las pruebas unitarias y de widgets y los escenarios de aceptación. En paralelo, un job en macOS compila la app de iOS sin firmar (`flutter build ios --release --no-codesign`), para detectar lo que rompa esa plataforma sin necesitar un Mac. El resumen del job muestra el resultado de cada escenario, generado por `tool/acceptance_report.dart`. El artefacto `acceptance-results` guarda `results.json` y `report.md`.
 
 ## Despliegue
 
-Ambas versiones consumen los Web Services de Render. Antes de cada entrega se incrementa `version` en `pubspec.yaml`: el número tras `+` es el `versionCode` de Android y debe crecer en cada APK distribuido.
+Las versiones de Web y Android consumen los Web Services de Render. Antes de cada entrega se incrementa `version` en `pubspec.yaml`: el número tras `+` es el `versionCode` de Android y debe crecer en cada APK distribuido.
 
 ### Web: Vercel
 
@@ -78,6 +157,10 @@ En Render, el backend reconoce esta URL con tres variables:
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,https://inmonode-swart.vercel.app` |
 | `VERIFICATION_URL` | `https://inmonode-swart.vercel.app/verify-email` |
 | `PASSWORD_RESET_URL` | `https://inmonode-swart.vercel.app/reset-password` |
+
+### iOS
+
+La app de iOS no se distribuye: se ejecuta desde un Mac en el simulador o en un iPhone conectado (ver [iOS](#ios)). TestFlight y la App Store requieren una cuenta del Apple Developer Program.
 
 ### Android: Firebase App Distribution
 
@@ -128,7 +211,7 @@ lib/
     ├── quotations/                     # Simulador y cotización PDF
     ├── separations/                    # Solicitud de separación web
     ├── vouchers/                       # Comprobantes y Mis Pagos
-    ├── contracts/                      # Mis Contratos, conformidad y co-titular
+    ├── contracts/                      # Back-office: cola y emisión de contratos
     ├── account_statement/              # Estado de Cuenta, alertas y No Adeudo
     ├── dashboard/                      # Consolidación de activos
     ├── catalog_admin/                  # Back-office: alta y publicación de catálogo
@@ -195,11 +278,12 @@ En **Catálogo**, `CATALOG_ADMIN` crea un proyecto con sus etapas y reglas de fi
 |---|---|---|---|---|
 | `catalog_admin` | Catálogo Inmobiliario (`CATALOG_ADMIN`) | US-51 Alta de proyecto, US-52 Alta de lote, US-53 Publicación de lote | Sprint 2 | `POST /catalog/projects`, `POST`/`GET /catalog/projects/{projectId}/lots`, `PUT /catalog/projects/{projectId}/publish`, `PUT /catalog/lots/{lotId}/publish` |
 | `verifications` | Control Financiero y Documental (`FINANCE_ADMIN`) | US-54 Verificación de comprobantes | Release 2 | `GET /verifications/pending`, `POST /verifications/{evidenceId}/approve`, `POST /verifications/{evidenceId}/reject` |
+| `contracts` | Control Financiero y Documental (`FINANCE_ADMIN`) | US-21 Emisión de contratos, US-45 Generación del PDF | Release 2 | `GET /contracts/to-issue`, `POST /reservations/{id}/contract/document-requests`, `GET /document-requests/{requestId}`, `POST /reservations/{id}/contract` |
 
 ### Navegación (`main`)
 
 - **Comprador:** Proyectos, Simulador, Estado de Cuenta, Mis Pagos, Mis Contratos y Perfil.
-- **Back-office:** Catálogo y Verificaciones.
+- **Back-office:** Catálogo para `CATALOG_ADMIN`; Verificaciones y Contratos para `FINANCE_ADMIN`.
 
 En el Sprint 2 se habilitan Proyectos, Simulador y Perfil para el comprador, y Catálogo para el back-office. Las demás secciones llegan con sus historias en el Release 2.
 
@@ -214,7 +298,19 @@ En el Sprint 2 se habilitan Proyectos, Simulador y Perfil para el comprador, y C
 | Amarillo Alerta | `#F0F66E` | Advertencias, estados en espera |
 | Naranja Terracota | `#E4572E` | Errores, estados Vendido/Rechazado/Vencido |
 
-Tipografía: Josefin Sans (títulos) y Montserrat (cuerpo). Retícula base de 8 px.
+Tipografía: Josefin Sans en toda la jerarquía, como define la guía para la plataforma web (informe, 3.1.1.1); Montserrat es solo de la app Android de campo (InmoNode-Mobile). La fuente va incluida en `assets/fonts` con su licencia OFL, que se ve en Perfil > Licencias de software. Retícula base de 8 px.
+
+### Logo e íconos
+
+El isotipo oficial (informe, Figura 3.1: pin de ubicación sobre cuatro lotes y dos capas) se dibuja en código con `InmoNodeMark` y, junto al logotipo «InmoNode», con `InmoNodeLogo` (`lib/core/widgets/inmonode_logo.dart`). Su geometría es la de `ic_inmonode_logo` en InmoNode-Mobile, así que ambas apps muestran la misma marca. Aparece en el inicio de sesión, la carga inicial y el riel de navegación en Web.
+
+Los íconos de Android (mipmaps), iOS (AppIcon sin canal alfa y LaunchImage) y Web (favicon, íconos del manifiesto y `apple-touch-icon`) se generan desde ese mismo dibujo:
+
+```bash
+flutter test tool/generate_brand_icons.dart
+```
+
+En Android 8+ el ícono adaptativo y la pantalla de arranque usan los vectores de `android/app/src/main/res/drawable` (`ic_launcher_foreground`, `ic_launcher_monochrome` para íconos temáticos e `ic_inmonode_logo`). Mientras descarga la app, `web/index.html` muestra el isotipo sobre el fondo de la marca.
 
 ## Estrategia de ramas
 
