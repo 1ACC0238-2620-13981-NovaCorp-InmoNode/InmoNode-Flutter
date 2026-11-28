@@ -75,6 +75,16 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    # License of the bundled Josefin Sans, shown with the other licenses of the app.
+    - assets/fonts/OFL.txt
+
+  # Typography of the style guide (Project Report, 3.1.1.1). One variable file covers every weight.
+  fonts:
+    - family: JosefinSans
+      fonts:
+        - asset: assets/fonts/JosefinSans-VariableFont_wght.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

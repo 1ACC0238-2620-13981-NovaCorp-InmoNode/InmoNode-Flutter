@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/widgets/inmonode_logo.dart';
 import 'package:inmonode/features/iam/presentation/session_view_model.dart';
 import 'package:inmonode/features/iam/presentation/user_role_label.dart';
 
@@ -51,6 +52,18 @@ class ProfilePage extends StatelessWidget {
                     onPressed: viewModel.isSigningOut ? null : viewModel.signOut,
                     icon: const Icon(Icons.logout),
                     label: Text(viewModel.isSigningOut ? 'Cerrando sesión…' : 'Cerrar sesión'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => showLicensePage(
+                      context: context,
+                      applicationName: 'InmoNode',
+                      applicationIcon: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: InmoNodeMark(size: 48),
+                      ),
+                    ),
+                    child: const Text('Licencias de software'),
                   ),
                 ],
               ),
