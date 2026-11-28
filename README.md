@@ -298,7 +298,19 @@ En el Sprint 2 se habilitan Proyectos, Simulador y Perfil para el comprador, y C
 | Amarillo Alerta | `#F0F66E` | Advertencias, estados en espera |
 | Naranja Terracota | `#E4572E` | Errores, estados Vendido/Rechazado/Vencido |
 
-Tipografía: Josefin Sans (títulos) y Montserrat (cuerpo). Retícula base de 8 px.
+Tipografía: Josefin Sans en toda la jerarquía, como define la guía para la plataforma web (informe, 3.1.1.1); Montserrat es solo de la app Android de campo (InmoNode-Mobile). La fuente va incluida en `assets/fonts` con su licencia OFL, que se ve en Perfil > Licencias de software. Retícula base de 8 px.
+
+### Logo e íconos
+
+El isotipo oficial (informe, Figura 3.1: pin de ubicación sobre cuatro lotes y dos capas) se dibuja en código con `InmoNodeMark` y, junto al logotipo «InmoNode», con `InmoNodeLogo` (`lib/core/widgets/inmonode_logo.dart`). Su geometría es la de `ic_inmonode_logo` en InmoNode-Mobile, así que ambas apps muestran la misma marca. Aparece en el inicio de sesión, la carga inicial y el riel de navegación en Web.
+
+Los íconos de Android (mipmaps), iOS (AppIcon sin canal alfa y LaunchImage) y Web (favicon, íconos del manifiesto y `apple-touch-icon`) se generan desde ese mismo dibujo:
+
+```bash
+flutter test tool/generate_brand_icons.dart
+```
+
+En Android 8+ el ícono adaptativo y la pantalla de arranque usan los vectores de `android/app/src/main/res/drawable` (`ic_launcher_foreground`, `ic_launcher_monochrome` para íconos temáticos e `ic_inmonode_logo`). Mientras descarga la app, `web/index.html` muestra el isotipo sobre el fondo de la marca.
 
 ## Estrategia de ramas
 
