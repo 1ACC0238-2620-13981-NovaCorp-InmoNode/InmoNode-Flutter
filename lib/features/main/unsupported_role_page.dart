@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/widgets/inmonode_logo.dart';
 import 'package:inmonode/features/iam/presentation/session_view_model.dart';
 
 /// Field agents work in the native Android app (InmoNode-Mobile), not here.
@@ -20,7 +21,9 @@ class UnsupportedRolePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.phone_android, size: 64, color: theme.colorScheme.primary),
+                  const Center(child: InmoNodeLogo(markSize: 56)),
+                  const SizedBox(height: 32),
+                  Icon(Icons.phone_android, size: 40, color: theme.colorScheme.primary),
                   const SizedBox(height: 16),
                   Text(
                     'Esta cuenta es de Agente Comercial de Campo',

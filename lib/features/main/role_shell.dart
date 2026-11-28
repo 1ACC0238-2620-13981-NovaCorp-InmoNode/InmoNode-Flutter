@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/widgets/inmonode_logo.dart';
 
 class ShellSection {
   final String label;
@@ -48,6 +49,10 @@ class _RoleShellState extends State<RoleShell> {
                     selectedIndex: selectedIndex,
                     onDestinationSelected: _select,
                     labelType: NavigationRailLabelType.all,
+                    leading: const Padding(
+                      padding: EdgeInsets.only(top: 8, bottom: 16),
+                      child: Tooltip(message: 'InmoNode', child: InmoNodeMark(size: 36)),
+                    ),
                     destinations: [
                       for (final section in sections)
                         NavigationRailDestination(
