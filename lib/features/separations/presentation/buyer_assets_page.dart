@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/formatting/formats.dart';
+import 'package:inmonode/core/network/api_exception.dart';
 import 'package:inmonode/core/widgets/document_actions.dart';
 import 'package:inmonode/core/widgets/load_failure.dart';
 import 'package:inmonode/core/widgets/reading_list.dart';
@@ -153,6 +154,36 @@ class _BuyerAssetsPageState extends State<BuyerAssetsPage> {
 }
 
 num? _number(Object? value) => value is num ? value : num.tryParse('$value');
+
+/// Saves the no-debt certificate of a lot paid in full (US-26). While anything is owed it is not requested: the
+/// buyer reads the exact amount missing instead, late fees included.
+Future<bool> requestNoDebtCertificate(
+  BuyerApi api,
+  Map<String, dynamic> item,
+) async {
+  if (item['fullyPaid'] != true) {
+    throw FormatException(
+      owedForCertificate(item['balance'], item['currency']),
+    );
+  }
+  try {
+    return await savePdf(
+      api,
+      'account-statements/${item['id']}/no-debt-certificate',
+      'certificado-${item['id']}',
+    );
+  } on ApiException catch (e) {
+    // Paid off on this screen but not on the server anymore, e.g. a late fee: its details name the balance.
+    final owed = RegExp(r'owes exactly ([\d.]+) ([A-Z]{3})')
+        .firstMatch(e.details ?? '');
+    if (e.code != 'BUSINESS_RULE_VIOLATION' || owed == null) rethrow;
+    throw FormatException(owedForCertificate(owed[1], owed[2]));
+  }
+}
+
+String owedForCertificate(Object? balance, Object? currency) =>
+    'Te falta pagar ${BuyerLabels.money(balance, currency)}, moras incluidas, '
+    'para obtener el certificado de no adeudo.';
 
 /// Separations made from this device that have no account statement yet.
 class _RecentSeparations extends StatelessWidget {
@@ -439,16 +470,11 @@ class _StatementCard extends StatelessWidget {
                     ),
                     child: const Text('Ver cuotas'),
                   ),
-                  if (item['fullyPaid'] == true)
-                    AsyncAction(
-                      label: 'Certificado de no adeudo',
-                      doneMessage: 'Certificado guardado en PDF.',
-                      action: () => savePdf(
-                        api,
-                        'account-statements/${item['id']}/no-debt-certificate',
-                        'certificado-${item['id']}',
-                      ),
-                    ),
+                  AsyncAction(
+                    label: 'Certificado de no adeudo',
+                    doneMessage: 'Certificado guardado en PDF.',
+                    action: () => requestNoDebtCertificate(api, item),
+                  ),
                 ],
               ),
             ],
