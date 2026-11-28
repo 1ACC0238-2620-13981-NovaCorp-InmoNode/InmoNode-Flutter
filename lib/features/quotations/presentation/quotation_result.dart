@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:inmonode/features/separations/presentation/quotation_actions.dart';
 import 'package:inmonode/core/formatting/formats.dart';
+import 'package:inmonode/core/widgets/fact_grid.dart';
 import 'package:inmonode/core/widgets/message_banner.dart';
 import 'package:inmonode/features/quotations/domain/quotation.dart';
 
@@ -60,30 +61,7 @@ class QuotationResult extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final (label, value) in facts)
-              SizedBox(
-                width: 200,
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 4),
-                        Text(value, style: theme.textTheme.titleMedium),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        FactGrid(facts: facts),
         const SizedBox(height: 12),
         MessageBanner.info(
           'Esta simulación es válida hasta el ${Formats.date(validUntil)} a las ${Formats.time(validUntil)}.',

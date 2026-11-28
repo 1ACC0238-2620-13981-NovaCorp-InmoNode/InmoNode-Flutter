@@ -658,16 +658,19 @@ class _InstallmentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = installment['status'];
     final penalty = _number(installment['penalty']) ?? 0;
+    final paidAt = installment['paidAt'];
     final details = [
       'Vence el ${BuyerLabels.date(installment['dueDate'])}',
-      BuyerLabels.installmentStatus(status),
+      // The payment date goes with the status, so the row keeps its width for the amount.
+      status == 'PAID' && paidAt != null
+          ? 'Pagada el ${BuyerLabels.dateTime(paidAt)}'
+          : BuyerLabels.installmentStatus(status),
       if (penalty > 0) 'Mora ${BuyerLabels.money(penalty, currency)}',
     ].join(' · ');
+    // A non-breaking space keeps "S/" with its amount when the row wraps next to the payment action.
+    final amount = BuyerLabels.money(installment['amount'], currency).replaceAll(' ', String.fromCharCode(0x00A0));
     return ListTile(
-      title: Text(
-        'Cuota ${installment['number']} · '
-        '${BuyerLabels.money(installment['amount'], currency)}',
-      ),
+      title: Text('Cuota ${installment['number']} · $amount'),
       subtitle: Text(
         details,
         style: status == 'OVERDUE'
@@ -675,11 +678,7 @@ class _InstallmentTile extends StatelessWidget {
             : null,
       ),
       trailing: status == 'PAID'
-          ? Text(
-              installment['paidAt'] == null
-                  ? 'Pagada'
-                  : 'Pagada el ${BuyerLabels.dateTime(installment['paidAt'])}',
-            )
+          ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)
           : TextButton(
               onPressed: onPay,
               child: Text(

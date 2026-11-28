@@ -298,6 +298,7 @@ class _PendingCard extends StatelessWidget {
                 if (!late)
                   AsyncAction(
                     label: 'Aprobar',
+                    primary: true,
                     doneMessage:
                         'Comprobante aprobado. El lote queda reservado.',
                     action: () => onDecide(true),

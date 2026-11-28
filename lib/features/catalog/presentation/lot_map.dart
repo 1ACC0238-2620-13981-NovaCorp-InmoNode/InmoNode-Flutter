@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:inmonode/core/theme.dart';
 import 'package:inmonode/features/catalog/domain/lot.dart';
 
 /// Projects real GeoJSON vertices to the available canvas without inventing lot geometry.
@@ -20,8 +21,9 @@ class LotMap extends StatelessWidget {
     required this.onSelected,
   });
 
-  static const available = Color(0xFF81C784);
-  static const unavailable = Color(0xFF9E9E9E);
+  // Style guide (Tabla 3.1): light green marks an available lot, terracotta a sold or blocked one.
+  static const available = AppColors.lightGreen;
+  static const unavailable = AppColors.terracotta;
   static const filteredOut = Color(0xFFEEEEEE);
 
   bool isMatching(Lot lot) => matching?.contains(lot) ?? true;

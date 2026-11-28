@@ -8,6 +8,7 @@ import 'lot_map.dart';
 
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/core/formatting/formats.dart';
+import 'package:inmonode/core/widgets/fact_grid.dart';
 import 'package:inmonode/core/widgets/message_banner.dart';
 import 'package:inmonode/features/catalog/domain/financing_rules.dart';
 import 'package:inmonode/features/catalog/domain/lot.dart';
@@ -375,35 +376,11 @@ class _FinancingRulesSection extends StatelessWidget {
       ('Plazo máximo', '${rules.maxTermMonths} meses'),
       ('Tasa de mora', Formats.rate(rules.lateFeeRate)),
     ];
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionTitle('Condiciones de financiamiento'),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final (label, value) in facts)
-              SizedBox(
-                width: 200,
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: theme.textTheme.bodySmall),
-                        const SizedBox(height: 4),
-                        Text(value, style: theme.textTheme.titleMedium),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        FactGrid(facts: facts),
       ],
     );
   }
