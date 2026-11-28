@@ -11,13 +11,13 @@ La rama `feature/sprint-3` amplía la base del Sprint 2 con:
 - US-23 a US-28: estado de cuenta, cuotas próximas o vencidas, historial paginado de comprobantes, certificado de no adeudo condicionado a `fullyPaid`, consolidación por moneda y designación de co-propietario con DNI.
 - US-54 y US-46: bandeja paginada de verificación con aprobación y rechazo motivado. Cada comprobante abre su archivo y, en las separaciones de campo, el documento de identidad; como sus enlaces duran 10 minutos, uno vencido se vuelve a pedir a la bandeja antes de abrirlo.
 - US-21 y US-45 (back-office): sección **Contratos** de `FINANCE_ADMIN` con la cola de separaciones verificadas sin contrato. Finanzas pide al backend el PDF del contrato, que responde 202 y lo genera en segundo plano; la app consulta la solicitud hasta que queda lista o falla, abre el PDF con un enlace nuevo y emite el contrato con `documentId` (el id de la solicitud) y `sizeBytes`, previa confirmación. Un PDF fallido o vencido se puede generar de nuevo. La cola se recarga cuando se aprueba un comprobante.
-- US-55: formulario Stripe en Web y Payment Sheet en Android. El monto y las claves públicas provienen del backend; cada intento lleva `Idempotency-Key`. La acreditación depende del webhook del servidor, y la pantalla permite consultar su confirmación.
+- US-55: formulario Stripe en Web y Payment Sheet en Android e iOS. El monto y las claves públicas provienen del backend; cada intento lleva `Idempotency-Key`. La acreditación depende del webhook del servidor, y la pantalla permite consultar su confirmación.
 - US-57: carga de JPG/PNG hasta 5 MB desde el catálogo y galería en la ficha del proyecto, conservando la imagen de respaldo existente.
 - US-42: suscripción pública a los eventos de disponibilidad del proyecto, heartbeat y reconexión.
 
 ### Validación y dependencias de entrega
 
-Ejecutar `flutter analyze`, `flutter test`, `flutter build web --release` y `flutter build apk --release` con el SDK que fija la integración continua (Flutter 3.47.9). Con esa versión, el análisis no reporta avisos.
+Ejecutar `flutter analyze`, `flutter test`, `flutter build web --release`, `flutter build apk --release` y, en macOS, `flutter build ios --release --no-codesign` con el SDK que fija la integración continua (Flutter 3.47.9). Con esa versión, el análisis no reporta avisos.
 
 Las integraciones deben validarse con cuentas BUYER, CATALOG_ADMIN y FINANCE_ADMIN en el backend que incluya los contratos del Sprint 3. Stripe requiere claves y webhook configurados en el servidor. La app nunca debe recibir la clave secreta de Stripe. Las pruebas automatizadas no acreditan cobros, firma real, correos de cuotas ni distribución por Firebase.
 
@@ -50,7 +50,7 @@ services:
       RUSTFS_CORS_ALLOWED_ORIGINS: "http://localhost:5173"
 ```
 
-Android no aplica CORS.
+Android e iOS no aplican CORS.
 
 ### Android
 
@@ -58,9 +58,18 @@ Android no aplica CORS.
 - Los contratos, comprobantes y constancias se abren en el navegador del dispositivo. La app solo abre enlaces `https`, salvo en `localhost`, `127.0.0.1` y `10.0.2.2`, donde el almacenamiento local responde por `http`.
 - El emulador alcanza el backend local en `10.0.2.2`: `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api/v1`. Solo las compilaciones debug permiten `http` a esos hosts (`android/app/src/debug/res/xml/network_security_config.xml`); el APK de release exige `https`.
 
+### iOS
+
+- Se compila en macOS con Xcode. El bundle es `com.novacorp.inmonode`, como el `applicationId` de Android, y la versión mínima es iOS 15, la que exige el SDK de Stripe. Los plugins se integran con Swift Package Manager, así que no hace falta CocoaPods.
+- En el simulador: `open -a Simulator` y luego `flutter run`. El simulador alcanza el backend local en `localhost`: `flutter run --dart-define=API_BASE_URL=http://localhost:8080/api/v1`. `Info.plist` permite `http` solo hacia la red local (`NSAllowsLocalNetworking`); el resto exige `https`.
+- En un iPhone: conectarlo al Mac, abrir `ios/Runner.xcworkspace` en Xcode y elegir un equipo en **Signing & Capabilities** de `Runner` (sirve un Apple ID personal), y luego `flutter run`. Con un Apple ID personal, la instalación dura 7 días. En el iPhone se usa el backend de Render.
+- El comprobante y las fotografías de la galería se eligen desde la app **Archivos**: el selector de iOS no muestra la fototeca, así que una foto se guarda antes en Archivos. Solo acepta JPG, PNG y, en el comprobante, PDF.
+- El cronograma y el certificado de no adeudo se guardan con el diálogo **Guardar en Archivos**.
+- El Payment Sheet de Stripe vuelve a la app por el esquema `inmonode://` cuando el banco abre su página en el navegador, y pide la cámara solo para escanear la tarjeta.
+
 El flujo de campo, OCR y cifrado Room del Sprint 3 corresponde a **InmoNode-Mobile**. El despliegue Vercel y la distribución del APK no se ejecutan al modificar este repositorio.
 
-Aplicación Flutter (Android y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo, verificación de comprobantes y emisión de contratos) descritas en el informe del proyecto.
+Aplicación Flutter (Android, iOS y Web) de **inmoNode**, desarrollada por NovaCorp. Cubre el portal de autoservicio del **Comprador e Inversionista** y las funciones de **back-office** (catálogo, verificación de comprobantes y emisión de contratos) descritas en el informe del proyecto.
 
 La operación del Agente Comercial de Campo (EP-01 y EP-02) se desarrolla en la aplicación Android nativa [InmoNode-Mobile](https://github.com/1ACC0238-2620-13981-NovaCorp-InmoNode/InmoNode-Mobile).
 
@@ -70,12 +79,12 @@ La operación del Agente Comercial de Campo (EP-01 y EP-02) se desarrolla en la 
 ## Requisitos
 
 - Flutter 3.47 (Dart 3.13) o superior
-- Android SDK o Google Chrome
+- Android SDK, Xcode (iOS, solo en macOS) o Google Chrome
 
 ```bash
 flutter pub get
 flutter run -d chrome --web-port 5173   # Web
-flutter run                             # Dispositivo o emulador Android
+flutter run                             # Dispositivo o emulador Android, o simulador de iOS
 flutter analyze
 flutter test
 ```
@@ -114,11 +123,11 @@ Los runners generados se versionan, y los steps existentes nunca se sobrescriben
 
 ## Integración continua
 
-`.github/workflows/flutter-ci.yml` se ejecuta en cada PR y en cada push a `develop` y `main`. Comprueba que los runners coincidan con sus `.feature` y luego corre `flutter analyze`, las pruebas unitarias y de widgets y los escenarios de aceptación. El resumen del job muestra el resultado de cada escenario, generado por `tool/acceptance_report.dart`. El artefacto `acceptance-results` guarda `results.json` y `report.md`.
+`.github/workflows/flutter-ci.yml` se ejecuta en cada PR y en cada push a `develop` y `main`. Comprueba que los runners coincidan con sus `.feature` y luego corre `flutter analyze`, las pruebas unitarias y de widgets y los escenarios de aceptación. En paralelo, un job en macOS compila la app de iOS sin firmar (`flutter build ios --release --no-codesign`), para detectar lo que rompa esa plataforma sin necesitar un Mac. El resumen del job muestra el resultado de cada escenario, generado por `tool/acceptance_report.dart`. El artefacto `acceptance-results` guarda `results.json` y `report.md`.
 
 ## Despliegue
 
-Ambas versiones consumen los Web Services de Render. Antes de cada entrega se incrementa `version` en `pubspec.yaml`: el número tras `+` es el `versionCode` de Android y debe crecer en cada APK distribuido.
+Las versiones de Web y Android consumen los Web Services de Render. Antes de cada entrega se incrementa `version` en `pubspec.yaml`: el número tras `+` es el `versionCode` de Android y debe crecer en cada APK distribuido.
 
 ### Web: Vercel
 
@@ -138,6 +147,10 @@ En Render, el backend reconoce esta URL con tres variables:
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,https://inmonode-swart.vercel.app` |
 | `VERIFICATION_URL` | `https://inmonode-swart.vercel.app/verify-email` |
 | `PASSWORD_RESET_URL` | `https://inmonode-swart.vercel.app/reset-password` |
+
+### iOS
+
+La app de iOS no se distribuye: se ejecuta desde un Mac en el simulador o en un iPhone conectado (ver [iOS](#ios)). TestFlight y la App Store requieren una cuenta del Apple Developer Program.
 
 ### Android: Firebase App Distribution
 
