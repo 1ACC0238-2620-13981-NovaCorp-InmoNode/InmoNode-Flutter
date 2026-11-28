@@ -145,6 +145,9 @@ class _ReservationPageState extends State<ReservationPage> {
             ),
             const SizedBox(height: 4),
             Text(
+              'Código de separación: ${separationCode(widget.transactionId)}',
+            ),
+            Text(
               'Inicial: ${BuyerLabels.money(payments['initialAmount'], currency)}',
             ),
             if (waitingVoucher && payments['waitingUntil'] != null)
@@ -278,6 +281,10 @@ class _ReservationPageState extends State<ReservationPage> {
     ),
   );
 }
+
+/// The start of the transaction id, enough for the buyer to name the separation to the back office.
+String separationCode(String transactionId) =>
+    transactionId.split('-').first.toUpperCase();
 
 /// One voucher sent for the down payment, with the back office's decision.
 class _EvidenceTile extends StatelessWidget {
