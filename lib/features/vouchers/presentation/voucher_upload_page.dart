@@ -24,20 +24,51 @@ class VoucherUploadPage extends StatefulWidget {
 
   /// The down payment the voucher must cover, shown as a reminder.
   final Object? initialAmount;
+
+  /// Asks the buyer for the file; null when they close the picker.
+  final Future<XFile?> Function() pickFile;
   const VoucherUploadPage({
     super.key,
     required this.api,
     required this.transactionId,
     required this.currency,
     this.initialAmount,
+    this.pickFile = pickVoucherFile,
   });
   @override
   State<VoucherUploadPage> createState() => _VoucherUploadPageState();
 }
 
-class _VoucherUploadPageState extends State<VoucherUploadPage> {
-  static const int _maxBytes = 5242880;
+Future<XFile?> pickVoucherFile() =>
+    openFile(acceptedTypeGroups: [voucherFileTypes]);
 
+/// Up to 5 MB (US-20, Scenario 2).
+const int maxVoucherBytes = 5242880;
+
+/// The content type of a voucher file by its extension, or null when it is not a JPG, a PNG or a PDF. Some
+/// pickers let any file through, so the app checks it again.
+String? voucherContentType(String fileName) {
+  final name = fileName.toLowerCase();
+  if (name.endsWith('.png')) return 'image/png';
+  if (name.endsWith('.pdf')) return 'application/pdf';
+  if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+  return null;
+}
+
+/// Why [file] cannot be the voucher, or null when it can.
+Future<String?> voucherFileProblem(XFile file) async {
+  if (voucherContentType(file.name) == null) {
+    return 'Formato no admitido: adjunta el comprobante en JPG, PNG o PDF.';
+  }
+  final size = await file.length();
+  if (size == 0) return 'El archivo está vacío. Elige otro.';
+  if (size > maxVoucherBytes) {
+    return 'El archivo supera los 5 MB. Adjunta una foto o un PDF más liviano.';
+  }
+  return null;
+}
+
+class _VoucherUploadPageState extends State<VoucherUploadPage> {
   final form = GlobalKey<FormState>();
   final amount = TextEditingController();
   final operation = TextEditingController();
@@ -60,15 +91,10 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
     if (selected == null) {
       throw const FormatException('Selecciona el comprobante.');
     }
+    final problem = await voucherFileProblem(selected);
+    if (problem != null) throw FormatException(problem);
     final bytes = await selected.readAsBytes();
-    if (bytes.isEmpty || bytes.length > _maxBytes) {
-      throw const FormatException('El archivo debe tener entre 1 byte y 5 MB.');
-    }
-    final type = selected.name.toLowerCase().endsWith('.png')
-        ? 'image/png'
-        : selected.name.toLowerCase().endsWith('.pdf')
-        ? 'application/pdf'
-        : 'image/jpeg';
+    final type = voucherContentType(selected.name)!;
     final metadata = {
       'voucherId': voucherId,
       'reservationId': widget.transactionId,
@@ -110,9 +136,18 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
     });
   }
 
+  /// A file that cannot be the voucher is not kept: the buyer hears why at once (US-20, Scenario 2).
   Future<void> chooseFile() async {
-    final selected = await openFile(acceptedTypeGroups: [voucherFileTypes]);
-    if (selected != null && mounted) setState(() => file = selected);
+    final selected = await widget.pickFile();
+    if (selected == null || !mounted) return;
+    final problem = await voucherFileProblem(selected);
+    if (!mounted) return;
+    if (problem != null) {
+      setState(() => file = null);
+      showMessage(context, problem);
+      return;
+    }
+    setState(() => file = selected);
   }
 
   @override
