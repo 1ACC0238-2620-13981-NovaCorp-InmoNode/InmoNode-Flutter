@@ -16,7 +16,7 @@ import 'package:inmonode/features/catalog/domain/project.dart';
 import 'package:inmonode/features/catalog/domain/project_summary.dart';
 import 'package:inmonode/features/catalog/presentation/catalog_labels.dart';
 import 'package:inmonode/features/catalog/presentation/project_card.dart';
-import 'package:inmonode/features/catalog/presentation/project_cover.dart';
+import 'package:inmonode/features/catalog/presentation/project_gallery.dart';
 import 'package:inmonode/features/catalog/presentation/project_detail_view_model.dart';
 import 'package:inmonode/features/quotations/domain/quotable_lot.dart';
 import 'package:inmonode/features/quotations/presentation/simulation_page.dart';
@@ -134,34 +134,18 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     borderRadius: BorderRadius.circular(12),
                     child: AspectRatio(
                       aspectRatio: 21 / 9,
-                      child: ProjectCover(
-                        imageUrl:
-                            project?.coverImageUrl ?? summary.coverImageUrl,
+                      child: ProjectGallery(
+                        images: ProjectGallery.imagesOf(
+                          project?.coverImageUrl ?? summary.coverImageUrl,
+                          project?.images ?? const [],
+                        ),
+                        name: summary.name,
+                        location: summary.location,
                         soldOut: summary.soldOut,
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (project != null && project.images.isNotEmpty)
-                    SizedBox(
-                      height: 180,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: [
-                          for (final url in project.images)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: SizedBox(
-                                width: 280,
-                                child: ProjectCover(
-                                  imageUrl: url,
-                                  soldOut: false,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
                   Text(summary.name, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 4),
                   ProjectLocation(location: summary.location),
