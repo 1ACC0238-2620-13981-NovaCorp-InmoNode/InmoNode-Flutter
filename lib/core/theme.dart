@@ -9,6 +9,12 @@ class AppColors {
   static const Color terracotta = Color(0xFFE4572E);
 }
 
+/// Typography of the style guide: Josefin Sans for the whole hierarchy of the web platform (Project Report, 3.1.1.1).
+/// It is bundled with the app (assets/fonts), so it shows the same on Android, iOS and Web and without network.
+class AppFonts {
+  static const String josefinSans = 'JosefinSans';
+}
+
 class MaterialTheme {
   final TextTheme textTheme;
 
@@ -54,6 +60,7 @@ class MaterialTheme {
 
   ThemeData theme(ColorScheme colorScheme) => ThemeData(
     useMaterial3: true,
+    fontFamily: AppFonts.josefinSans,
     brightness: colorScheme.brightness,
     colorScheme: colorScheme,
     textTheme: textTheme.apply(
