@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inmonode/core/di/dependency_injection.dart';
 import 'package:inmonode/features/catalog/domain/project_repository.dart';
@@ -7,6 +11,8 @@ import 'package:inmonode/features/catalog_admin/domain/admin_catalog_repository.
 import 'package:inmonode/features/iam/domain/auth_repository.dart';
 import 'package:inmonode/features/iam/domain/session_repository.dart';
 import 'package:inmonode/features/quotations/domain/quotation_repository.dart';
+import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
+import 'package:inmonode/features/separations/infrastructure/contract_pages.dart';
 import 'package:inmonode/main.dart';
 
 import 'in_memory_accounts.dart';
@@ -15,8 +21,16 @@ import 'world.dart';
 /// A desktop browser window, tall enough for the back-office forms to fit without scrolling.
 const Size _window = Size(1280, 4000);
 
-/// Starts the real app, wired as in `main.dart` except that the Web Services and the device storage are
-/// the in-memory ones of the scenario.
+/// A white pixel stands in for each page of a contract: the page keeps the size of an A4 sheet.
+final _blankPage = MemoryImage(
+  base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='),
+);
+
+/// Pages of every contract: more than the window shows, so reading it to the end takes scrolling.
+const int contractPages = 6;
+
+/// Starts the real app, wired as in `main.dart` except that the Web Services, the device storage, the file
+/// picker and the PDF engine are the in-memory ones of the scenario.
 Future<void> startApp(WidgetTester tester) async {
   final world = World.current;
   tester.view.physicalSize = _window;
@@ -31,7 +45,14 @@ Future<void> startApp(WidgetTester tester) async {
   getIt.registerSingleton<ProjectRepository>(world.catalog.buyers);
   getIt.registerSingleton<AdminCatalogRepository>(world.catalog.admin);
   getIt.registerSingleton<QuotationRepository>(world.quotations);
+  getIt.registerSingleton<BuyerApi>(world.buyer.api);
+  getIt.registerSingleton<ContractDrawer>((url) async {
+    world.drawnContracts.add(url);
+    return [for (var page = 0; page < contractPages; page++) ContractPage(image: _blankPage, aspectRatio: 210 / 297)];
+  });
   getIt.allowReassignment = false;
+  FlutterSecureStorage.setMockInitialValues({});
+  FileSelectorPlatform.instance = world.filePicker;
 
   await tester.pumpWidget(const MainApp());
   await tester.pumpAndSettle();

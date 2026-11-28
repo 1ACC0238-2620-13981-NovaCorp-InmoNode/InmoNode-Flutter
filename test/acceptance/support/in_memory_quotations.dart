@@ -18,6 +18,9 @@ class InMemoryQuotations implements QuotationRepository {
   /// Every simulation the app asked for.
   final List<({int lotId, double initialPayment, int termMonths})> requests = [];
 
+  /// The quotations answered, by id, which a separation refers to.
+  final Map<int, Quotation> issued = {};
+
   int _nextId = 1;
 
   InMemoryQuotations(this.catalog);
@@ -45,7 +48,7 @@ class InMemoryQuotations implements QuotationRepository {
       startDate: DateTime(now.year, now.month, now.day),
     );
     final interestCents = installments.fold<int>(0, (sum, installment) => sum + _cents(installment.interest));
-    return Quotation(
+    final quotation = Quotation(
       id: _nextId++,
       lotId: lot.id,
       projectId: lot.projectId,
@@ -64,6 +67,8 @@ class InMemoryQuotations implements QuotationRepository {
       validUntil: now.add(validity),
       installments: installments,
     );
+    issued[quotation.id] = quotation;
+    return quotation;
   }
 
   static List<Installment> frenchSchedule({

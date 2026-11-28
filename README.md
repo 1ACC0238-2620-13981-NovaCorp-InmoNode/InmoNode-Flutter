@@ -27,7 +27,7 @@ El `statusUrl` de una solicitud de PDF llega desde la raíz del servidor (`/api/
 
 ### Almacenamiento de archivos (CORS)
 
-En Web, el navegador sube los comprobantes y las fotografías de la galería directamente al almacenamiento con la URL firmada (`PUT`). También descarga las fotografías de la galería con `fetch` (`GET`), porque CanvasKit dibuja las imágenes a partir de sus bytes. Si el bucket no permite esos métodos desde el origen de la app, el navegador bloquea la petición antes de enviarla y la app indica que el archivo no llegó al almacenamiento. En producción, el bucket S3 necesita una regla CORS como esta:
+En Web, el navegador sube los comprobantes y las fotografías de la galería directamente al almacenamiento con la URL firmada (`PUT`). También descarga con `fetch` (`GET`) las fotografías de la galería, porque CanvasKit dibuja las imágenes a partir de sus bytes, y el contrato que el comprador lee antes de dar su conformidad. Si el bucket no permite esos métodos desde el origen de la app, el navegador bloquea la petición antes de enviarla y la app indica que el archivo no llegó al almacenamiento. En producción, el bucket S3 necesita una regla CORS como esta:
 
 ```json
 [
@@ -51,6 +51,10 @@ services:
 ```
 
 Android e iOS no aplican CORS.
+
+### Lectura del contrato
+
+Antes de dar su conformidad (US-22), el comprador lee el contrato emitido dentro de la app, página por página, y la casilla se habilita al llegar al final. `pdfx` dibuja las páginas con el motor PDF de Android e iOS y, en Web, con pdf.js: `web/index.html` lo carga desde jsDelivr en la versión que `pdfx` espera (4.6.82), fijada con su hash de integridad. Si se actualiza `pdfx`, hay que revisar esa versión y su hash.
 
 ### Android
 
@@ -101,7 +105,7 @@ Con el backend local se usan las cuentas de personal de desarrollo (`CATALOG_ADM
 
 ## Pruebas de aceptación (BDD)
 
-Los criterios de aceptación de las historias del Sprint 2 (US-14, US-15, US-17, US-51, US-52 y US-53) están escritos en Gherkin en `test/acceptance/*.feature`, con dos escenarios por historia. A partir de cada feature, `bdd_widget_test` genera su runner (`*_test.dart`), que llama a los steps de `test/acceptance/step/`.
+Los criterios de aceptación de las historias del Sprint 2 (US-14, US-15, US-17, US-51, US-52 y US-53) y del autoservicio del comprador del Sprint 3 (US-19, US-20, US-21, US-22 y US-23) están escritos en Gherkin en `test/acceptance/*.feature`, con dos o tres escenarios por historia. A partir de cada feature, `bdd_widget_test` genera su runner (`*_test.dart`), que llama a los steps de `test/acceptance/step/`.
 
 Cada escenario abre la app completa, cableada como en `main.dart`, contra los Web Services en memoria de `test/acceptance/support/`, sin llamar a Render. Estos reproducen las reglas del backend:
 
@@ -109,7 +113,13 @@ Cada escenario abre la app completa, cableada como en `main.dart`, contra los We
 - las cifras del catálogo, que excluyen los lotes en borrador;
 - las reglas de publicación;
 - la validación del polígono;
-- la amortización francesa de las cotizaciones.
+- la amortización francesa de las cotizaciones;
+- la separación, que bloquea el lote por una hora y se rechaza si otra operación lo tomó antes;
+- el comprobante, que solo se registra con su archivo ya en el repositorio de archivos;
+- el contrato, en elaboración cuando se verifica el pago y legible cuando se emite;
+- el estado de cuenta, que suma lo pagado y lo pendiente.
+
+El selector de archivos del dispositivo y el motor de PDF también se reemplazan: el escenario elige el archivo que se adjunta, y cada contrato tiene seis páginas en blanco, más de las que caben en la ventana.
 
 El administrador y el comprador comparten el mismo catálogo, así que lo que publica uno es lo que ve el otro.
 
