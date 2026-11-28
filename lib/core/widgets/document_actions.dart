@@ -9,8 +9,8 @@ import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 /// Downloads the PDF at [path] and saves it as `[baseName].pdf`. Answers false when the user closes the
 /// save dialog.
 ///
-/// The browser downloads it. Android shows the system "Save to" dialog: file_selector has no save dialog
-/// there, and that dialog needs no storage permission.
+/// The browser downloads it. Android shows the system "Save to" dialog (file_selector has no save dialog
+/// there, and that dialog needs no storage permission), and iOS the "Save to Files" one.
 Future<bool> savePdf(BuyerApi api, String path, String baseName) async {
   final bytes = await api.pdf(path);
   if (kIsWeb) {
@@ -36,7 +36,7 @@ const _localHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
 
 /// The link of a document of the Web Services, if it is safe to open: https, or http only on a local
 /// development host (the Docker Compose file repository; 10.0.2.2 is that machine seen from the Android
-/// emulator).
+/// emulator, and the iOS simulator reaches it as localhost).
 Uri? documentUri(String value) {
   final uri = Uri.tryParse(value);
   if (uri == null || uri.host.isEmpty) return null;

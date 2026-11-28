@@ -3,13 +3,17 @@ import 'package:uuid/uuid.dart';
 import 'package:inmonode/core/network/storage_upload.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 
+/// A JPG or PNG photo. iOS filters its file picker by type identifier, and file_selector refuses a group
+/// without them there; Android and the web filter by extension.
+const projectImageTypes = XTypeGroup(
+  label: 'Fotografía',
+  extensions: ['jpg', 'jpeg', 'png'],
+  uniformTypeIdentifiers: ['public.jpeg', 'public.png'],
+);
+
 /// Adds a JPG or PNG photo to the gallery of the project. Answers false when no file was chosen.
 Future<bool> uploadProjectImage(BuyerApi api, int projectId) async {
-  final file = await openFile(
-    acceptedTypeGroups: [
-      const XTypeGroup(label: 'Fotografía', extensions: ['jpg', 'jpeg', 'png']),
-    ],
-  );
+  final file = await openFile(acceptedTypeGroups: [projectImageTypes]);
   if (file == null) return false;
   final bytes = await file.readAsBytes();
   if (bytes.isEmpty || bytes.length > 5242880) {

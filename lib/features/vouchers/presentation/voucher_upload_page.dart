@@ -8,6 +8,14 @@ import 'package:inmonode/core/widgets/reading_list.dart';
 import 'package:inmonode/features/separations/infrastructure/buyer_api.dart';
 import 'package:inmonode/features/separations/presentation/buyer_labels.dart';
 
+/// A photo or a PDF of the voucher. iOS filters its file picker by type identifier, and file_selector
+/// refuses a group without them there; Android and the web filter by extension.
+const voucherFileTypes = XTypeGroup(
+  label: 'Comprobante',
+  extensions: ['jpg', 'jpeg', 'png', 'pdf'],
+  uniformTypeIdentifiers: ['public.jpeg', 'public.png', 'com.adobe.pdf'],
+);
+
 /// The buyer attaches the voucher of the down payment (US-46). Goes back with true once it was sent.
 class VoucherUploadPage extends StatefulWidget {
   final BuyerApi api;
@@ -103,14 +111,7 @@ class _VoucherUploadPageState extends State<VoucherUploadPage> {
   }
 
   Future<void> chooseFile() async {
-    final selected = await openFile(
-      acceptedTypeGroups: [
-        const XTypeGroup(
-          label: 'Comprobante',
-          extensions: ['jpg', 'jpeg', 'png', 'pdf'],
-        ),
-      ],
-    );
+    final selected = await openFile(acceptedTypeGroups: [voucherFileTypes]);
     if (selected != null && mounted) setState(() => file = selected);
   }
 
