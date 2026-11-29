@@ -265,20 +265,25 @@ class _ReservationPageState extends State<ReservationPage> {
                 if (contract['downloadUrl'] != null)
                   AsyncAction(
                     label: 'Leer contrato PDF',
-                    action: () =>
-                        openDocument(contract['downloadUrl'] as String),
+                    action: () => openDocument(
+                      contract['downloadUrl'] as String,
+                      name: 'contrato-${separationCode(widget.transactionId)}',
+                    ),
                   ),
+                // The provider's signing page, not a file.
                 if (contract['signingUrl'] != null)
-                  AsyncAction(
+                  ExternalLinkButton(
                     label: 'Firmar contrato',
-                    action: () =>
-                        openDocument(contract['signingUrl'] as String),
+                    url: contract['signingUrl'] as String,
                   ),
                 if (contract['signedDownloadUrl'] != null)
                   AsyncAction(
                     label: 'Descargar constancia de firma',
-                    action: () =>
-                        openDocument(contract['signedDownloadUrl'] as String),
+                    action: () => openDocument(
+                      contract['signedDownloadUrl'] as String,
+                      name:
+                          'constancia-de-firma-${separationCode(widget.transactionId)}',
+                    ),
                   ),
                 if (contract['contractId'] != null &&
                     contract['acknowledgedAt'] == null)
@@ -325,7 +330,13 @@ class _EvidenceTile extends StatelessWidget {
       isThreeLine: reason != null && reason.isNotEmpty,
       trailing: url == null
           ? null
-          : AsyncAction(label: 'Abrir', action: () => openDocument(url)),
+          : AsyncAction(
+              label: 'Abrir',
+              action: () => openDocument(
+                url,
+                name: 'comprobante-${evidence['operationCode']}',
+              ),
+            ),
     );
   }
 }
